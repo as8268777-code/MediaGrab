@@ -195,7 +195,7 @@ class MainActivity : AppCompatActivity() {
         return String.format("%02d:%02d", min, sec)
     }
 
-    // App ka 100% Private Internal Storage (Gallery aur File Manager se bilkul hidden)
+    // App ka Private Internal Storage (Gallery aur File Manager se bilkul hidden)
     private fun getVaultFolder(subFolder: String): File {
         val dir = File(filesDir, "MediaGrab/$subFolder")
         if (!dir.exists()) dir.mkdirs()
@@ -317,9 +317,16 @@ class MainActivity : AppCompatActivity() {
         )
     }
 
+    // Updated Glass Dialog Fix (saaf aur readable popup + button colors)
     private fun applyGlassDialog(dialog: AlertDialog) {
         val t = themes[currentThemeIndex]
-        dialog.window?.setBackgroundDrawable(roundedBg(t.card, 22f, t.cardStroke, 1.2f))
+        val isLight = t.name == "Clean Light"
+        val dialogBg = if (isLight) "#F5FFFFFF" else "#EC0F172A"
+        dialog.window?.setBackgroundDrawable(roundedBg(dialogBg, 22f, t.cardStroke, 1.4f))
+        val btnColor = Color.parseColor(if (isLight) "#4F46E5" else "#A78BFA")
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE)?.setTextColor(btnColor)
+        dialog.getButton(AlertDialog.BUTTON_NEGATIVE)?.setTextColor(btnColor)
+        dialog.getButton(AlertDialog.BUTTON_NEUTRAL)?.setTextColor(btnColor)
     }
 
     private fun makeSiteBadge(name: String, bgHex: String): TextView {
