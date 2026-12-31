@@ -216,6 +216,8 @@ class MainActivity : AppCompatActivity() {
             lower.contains("instagram.com") || lower.contains("instagr.am") -> "instagram"
             lower.contains("twitter.com") || lower.contains("x.com") || lower.contains("t.co") -> "twitter"
             lower.contains("facebook.com") || lower.contains("fb.watch") || lower.contains("fb.com") -> "facebook"
+            lower.contains("threads.net") || lower.contains("threads.com") -> "threads"
+            lower.contains("reddit.com") || lower.contains("redd.it") -> "reddit"
             else -> null
         }
     }
@@ -261,7 +263,6 @@ class MainActivity : AppCompatActivity() {
                 if (eq > 0) {
                     val name = trimmed.substring(0, eq).trim()
                     val value = trimmed.substring(eq + 1).trim()
-                    // domain, includeSubdomains, path, secure, expiry, name, value
                     val expiry = (System.currentTimeMillis() / 1000L) + 31536000L
                     sb.append("$host\tTRUE\t/\tTRUE\t$expiry\t$name\t$value\n")
                     count++
@@ -527,9 +528,9 @@ class MainActivity : AppCompatActivity() {
             addView(makeSiteBadge("Instagram", "#E1306C"))
             addView(makeSiteBadge("Facebook", "#1877F2"))
             addView(makeSiteBadge("Twitter / X", "#0EA5E9"))
-            addView(makeSiteBadge("Stories", "#C13584"))
             addView(makeSiteBadge("Threads", "#18181B"))
             addView(makeSiteBadge("Reddit", "#FF4500"))
+            addView(makeSiteBadge("Stories", "#C13584"))
             addView(makeSiteBadge("Pinterest", "#E60023"))
             addView(makeSiteBadge("+1000 Sites", "#7C3AED"))
         }
@@ -550,7 +551,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         urlInput = EditText(this).apply {
-            hint = "YT, Insta, FB, X video, photo, playlist ya story link paste karein"
+            hint = "YT, Insta, FB, X, Threads, Reddit link paste karein"
             textSize = 14f
             setPadding(dp(14), dp(14), dp(14), dp(14))
             maxLines = 5
@@ -832,7 +833,7 @@ class MainActivity : AppCompatActivity() {
         val pinStatus = if (currentPin.isEmpty()) "Off" else "On"
         val options = arrayOf(
             "🔒 My Private Vault (Videos | MP3 | Photos)",
-            "🔑 Social Accounts Login (IG | X | FB)",
+            "🔑 Social Accounts Login (IG | X | FB | TH | RD)",
             "🎨 Theme (${themes[currentThemeIndex].name})",
             "🔐 Vault PIN Lock ($pinStatus)",
             "🔄 Update Engine (yt-dlp)"
@@ -859,11 +860,15 @@ class MainActivity : AppCompatActivity() {
         val igStatus = if (getCookieFile("instagram").exists()) "✅ Logged In" else "Not Logged In"
         val xStatus = if (getCookieFile("twitter").exists()) "✅ Logged In" else "Not Logged In"
         val fbStatus = if (getCookieFile("facebook").exists()) "✅ Logged In" else "Not Logged In"
+        val thStatus = if (getCookieFile("threads").exists()) "✅ Logged In" else "Not Logged In"
+        val rdStatus = if (getCookieFile("reddit").exists()) "✅ Logged In" else "Not Logged In"
 
         val options = arrayOf(
             "📸 Instagram Login ($igStatus)",
             "🐦 Twitter / X Login ($xStatus)",
             "📘 Facebook Login ($fbStatus)",
+            "🧵 Threads Login ($thStatus)",
+            "👽 Reddit Login ($rdStatus)",
             "🗑 Logout / Clear All Cookies"
         )
 
@@ -889,8 +894,22 @@ class MainActivity : AppCompatActivity() {
                         loginUrl = "https://m.facebook.com/login/",
                         domains = listOf("facebook.com", ".facebook.com", "m.facebook.com")
                     )
+                    3 -> showInAppLoginDialog(
+                        platform = "threads",
+                        title = "Threads Login",
+                        loginUrl = "https://www.threads.net/login",
+                        domains = listOf("threads.net", ".threads.net", "threads.com", ".threads.com", "instagram.com", ".instagram.com")
+                    )
+                    4 -> showInAppLoginDialog(
+                        platform = "reddit",
+                        title = "Reddit Login",
+                        loginUrl = "https://www.reddit.com/login/",
+                        domains = listOf("reddit.com", ".reddit.com", "old.reddit.com")
+                    )
                     else -> {
-                        listOf("instagram", "twitter", "facebook").forEach { getCookieFile(it).delete() }
+                        listOf("instagram", "twitter", "facebook", "threads", "reddit").forEach {
+                            getCookieFile(it).delete()
+                        }
                         CookieManager.getInstance().removeAllCookies(null)
                         CookieManager.getInstance().flush()
                         Toast.makeText(this, "Saare accounts logout & cookies clear ho gayin!", Toast.LENGTH_SHORT).show()
@@ -1815,7 +1834,7 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    // Multi-Photo Post Extractor (YT / IG / FB / X + Login Cookie Support)
+    // Multi-Photo Post Extractor (YT / IG / FB / X / Threads / Reddit + Login Cookie Support)
     private fun startCommunityPostDownload() {
         val rawInput = urlInput.text.toString().trim()
         val links = extractLinksFromText(rawInput)
@@ -1882,7 +1901,7 @@ class MainActivity : AppCompatActivity() {
                 if (uniqueList.isEmpty()) {
                     runOnUiThread {
                         progressBar.progress = 0
-                        statusText.text = "Is link mein photo nahi mili. Private IG/FB/X post ke liye Settings -> Social Accounts Login se login karein."
+                        statusText.text = "Is link mein photo nahi mili. Private post ke liye Settings -> Social Accounts Login se login karein."
                     }
                     return@thread
                 }
