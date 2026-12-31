@@ -22,11 +22,12 @@ import android.widget.Spinner
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
-import androidx.core.content.FileProvider
 import com.yausername.ffmpeg.FFmpeg
 import com.yausername.youtubedl_android.YoutubeDL
 import com.yausername.youtubedl_android.YoutubeDLRequest
 import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
 import kotlin.concurrent.thread
 
 class MainActivity : AppCompatActivity() {
@@ -112,7 +113,7 @@ class MainActivity : AppCompatActivity() {
             neutralBtn = "#E2E8F0", neutralBtnText = "#1E293B",
             dangerText = "#DC2626", spinnerBg = "#E2E8F0", hintText = "#64748B"
         ),
-                AppTheme(
+        AppTheme(
             name = "Pure Black (AMOLED)",
             bgStart = "#000000", bgEnd = "#000000",
             card = "#000000", cardStroke = "#222222",
@@ -120,10 +121,11 @@ class MainActivity : AppCompatActivity() {
             titleText = "#FFFFFF", subText = "#AAAAAA", labelText = "#BBBBBB",
             primaryBtn = "#222222", secondaryBtn = "#1A1A1A",
             neutralBtn = "#111111", neutralBtnText = "#FFFFFF",
-            dangerText = "#FF5555", spinnerBg = "#111111",hintText = "#666666"
+            dangerText = "#FF5555", spinnerBg = "#111111", hintText = "#666666"
         )
-
     )
+
+    private var currentThemeIndex = 0
 
     private lateinit var scrollView: ScrollView
     private lateinit var titleText: TextView
@@ -142,13 +144,14 @@ class MainActivity : AppCompatActivity() {
     private lateinit var audioQualitySpinner: Spinner
     private lateinit var btnVideo: Button
     private lateinit var btnAudio: Button
+    private lateinit var btnPhoto: Button
     private lateinit var btnDownloads: Button
     private lateinit var btnUpdate: Button
     private lateinit var btnPauseResume: Button
-private val currentProcessId = "mediagrab_download"
-private var isPaused = false
-private var lastDownloadIsAudio = false
-private var lastDownloadQuality: String? = null
+    private val currentProcessId = "mediagrab_download"
+    private var isPaused = false
+    private var lastDownloadIsAudio = false
+    private var lastDownloadQuality: String? = null
 
     private lateinit var statusCard: LinearLayout
     private lateinit var progressBar: ProgressBar
@@ -175,6 +178,11 @@ private var lastDownloadQuality: String? = null
             GradientDrawable.Orientation.TOP_BOTTOM,
             intArrayOf(Color.parseColor(startHex), Color.parseColor(endHex))
         )
+    }
+
+    private fun applyGlassDialog(dialog: AlertDialog) {
+        val t = themes[currentThemeIndex]
+        dialog.window?.setBackgroundDrawable(roundedBg(t.card, 20f, t.cardStroke, 1.2f))
     }
 
     private fun makeSiteBadge(name: String, bgHex: String): TextView {
@@ -235,7 +243,7 @@ private var lastDownloadQuality: String? = null
         topRow.addView(btnTheme)
 
         subtitleText = TextView(this).apply {
-            text = "All-in-One Video & MP3 Downloader"
+            text = "All-in-One Video, MP3 & Photo Downloader"
             textSize = 13f
             setPadding(0, dp(4), 0, dp(12))
         }
@@ -283,7 +291,7 @@ private var lastDownloadQuality: String? = null
         }
 
         urlInput = EditText(this).apply {
-            hint = "YouTube, Insta, Reddit, X ka link paste karein"
+            hint = "YouTube, Insta, Reddit, X, Photo link paste karein"
             textSize = 14f
             setPadding(dp(14), dp(12), dp(14), dp(12))
             maxLines = 3
@@ -400,11 +408,24 @@ private var lastDownloadQuality: String? = null
             setOnClickListener { startDownload(isAudio = true) }
         }
 
-        // Open Downloads Button (NEW)
-        btnDownloads = Button(this).apply {
-            
+        // Photo Download Button (NEW)
+        btnPhoto = Button(this).apply {
+            text = "🖼️ Download Photo (Post / Image)"
+            isAllCaps = false
+            textSize = 15f
+            setTypeface(null, Typeface.BOLD)
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                dp(50)
+            ).apply {
+                topMargin = dp(12)
+            }
+            setOnClickListener { startCommunityPostDownload() }
+        }
 
-            text = "📂 My Downloads (Videos & MP3)"
+        // Open Downloads Button
+        btnDownloads = Button(this).apply {
+            text = "📂 My Downloads (Videos, MP3 & Photos)"
             isAllCaps = false
             textSize = 14f
             setTypeface(null, Typeface.BOLD)
@@ -416,6 +437,7 @@ private var lastDownloadQuality: String? = null
             }
             setOnClickListener { showDownloadsDialog() }
         }
+
         btnPauseResume = Button(this).apply {
             text = "⏸ Pause / Stop"
             isAllCaps = false
@@ -495,20 +517,21 @@ private var lastDownloadQuality: String? = null
         root.addView(qualityCard)
         root.addView(btnVideo)
         root.addView(btnAudio)
+        root.addView(btnPhoto)
         root.addView(btnDownloads)
         root.addView(btnPauseResume)
-
         root.addView(btnUpdate)
         root.addView(statusCard)
-val devCredit = TextView(this).apply {
-    text = "Developed by Nitin Teotia"
-    textSize = 12f
-    setTypeface(null, Typeface.BOLD)
-    gravity = Gravity.CENTER
-    setTextColor(Color.parseColor("#94A3B8"))
-    setPadding(0, dp(16), 0, dp(12))
-}
-root.addView(devCredit)
+
+        val devCredit = TextView(this).apply {
+            text = "Developed by Nitin Teotia"
+            textSize = 12f
+            setTypeface(null, Typeface.BOLD)
+            gravity = Gravity.CENTER
+            setTextColor(Color.parseColor("#94A3B8"))
+            setPadding(0, dp(16), 0, dp(12))
+        }
+        root.addView(devCredit)
 
         scrollView.addView(root)
         setContentView(scrollView)
@@ -541,22 +564,26 @@ root.addView(devCredit)
 
         val files = downloadDir.listFiles()?.filter { it.isFile }?.sortedByDescending { it.lastModified() }.orEmpty()
         if (files.isEmpty()) {
-            AlertDialog.Builder(this)
+            val dialog = AlertDialog.Builder(this)
                 .setTitle("My Downloads")
                 .setMessage("Abhi koi file download nahi hui hai.\nFolder: Download/MediaGrab")
                 .setPositiveButton("OK", null)
-                .show()
+                .create()
+            dialog.show()
+            applyGlassDialog(dialog)
             return
         }
 
         val fileNames = files.map { it.name }.toTypedArray()
-        AlertDialog.Builder(this)
+        val dialog = AlertDialog.Builder(this)
             .setTitle("Downloaded Files (${files.size})")
             .setItems(fileNames) { _, which ->
                 openDownloadedFile(files[which])
             }
             .setNegativeButton("Close", null)
-            .show()
+            .create()
+        dialog.show()
+        applyGlassDialog(dialog)
     }
 
     private fun openDownloadedFile(file: File) {
@@ -565,6 +592,7 @@ root.addView(devCredit)
             val mimeType = when (file.extension.lowercase()) {
                 "mp4", "mkv", "webm" -> "video/*"
                 "mp3", "m4a", "wav" -> "audio/*"
+                "jpg", "jpeg", "png", "webp" -> "image/*"
                 else -> "*/*"
             }
             val intent = Intent(Intent.ACTION_VIEW).apply {
@@ -582,6 +610,7 @@ root.addView(devCredit)
     }
 
     private fun applyTheme(index: Int) {
+        currentThemeIndex = index
         val t = themes[index]
         scrollView.background = gradientBg(t.bgStart, t.bgEnd)
         titleText.setTextColor(Color.parseColor(t.titleText))
@@ -610,6 +639,8 @@ root.addView(devCredit)
 
         btnVideo.background = roundedBg(t.primaryBtn, 14f, "#33FFFFFF", 1f)
         btnAudio.background = roundedBg(t.secondaryBtn, 14f, "#33FFFFFF", 1f)
+        btnPhoto.background = roundedBg(t.neutralBtn, 14f, t.cardStroke, 1f)
+        btnPhoto.setTextColor(Color.parseColor(t.neutralBtnText))
         btnDownloads.background = roundedBg(t.neutralBtn, 14f, t.cardStroke, 1f)
         btnDownloads.setTextColor(Color.parseColor(t.neutralBtnText))
         btnPauseResume.background = roundedBg(t.neutralBtn, 14f, t.cardStroke, 1f)
@@ -624,7 +655,7 @@ root.addView(devCredit)
 
     private fun showThemePickerDialog() {
         val names = themes.map { it.name }.toTypedArray()
-        AlertDialog.Builder(this)
+        val dialog = AlertDialog.Builder(this)
             .setTitle("Theme Color chunein")
             .setItems(names) { _, which ->
                 getSharedPreferences("mediagrab_prefs", Context.MODE_PRIVATE)
@@ -635,7 +666,9 @@ root.addView(devCredit)
                 Toast.makeText(this, "Theme: ${themes[which].name}", Toast.LENGTH_SHORT).show()
             }
             .setNegativeButton("Cancel", null)
-            .show()
+            .create()
+        dialog.show()
+        applyGlassDialog(dialog)
     }
 
     private fun pasteFromClipboard() {
@@ -667,36 +700,46 @@ root.addView(devCredit)
     }
 
     private fun showFormatChoiceDialog() {
-        val options = arrayOf("Video (MP4)", "Audio (MP3)")
-        AlertDialog.Builder(this)
+        val options = arrayOf("Video (MP4)", "Audio (MP3)", "Photo (JPG/PNG)")
+        val dialog = AlertDialog.Builder(this)
             .setTitle("Kya download karna hai?")
             .setItems(options) { _, which ->
-                if (which == 0) showVideoQualityDialog() else showAudioQualityDialog()
+                when (which) {
+                    0 -> showVideoQualityDialog()
+                    1 -> showAudioQualityDialog()
+                    else -> startCommunityPostDownload()
+                }
             }
             .setNegativeButton("Cancel", null)
-            .show()
+            .create()
+        dialog.show()
+        applyGlassDialog(dialog)
     }
 
     private fun showVideoQualityDialog() {
-        AlertDialog.Builder(this)
+        val dialog = AlertDialog.Builder(this)
             .setTitle("Video Quality chunein")
             .setItems(videoQualities) { _, which ->
                 videoQualitySpinner.setSelection(which)
                 startDownload(isAudio = false, overrideQuality = videoQualities[which])
             }
             .setNegativeButton("Cancel", null)
-            .show()
+            .create()
+        dialog.show()
+        applyGlassDialog(dialog)
     }
 
     private fun showAudioQualityDialog() {
-        AlertDialog.Builder(this)
+        val dialog = AlertDialog.Builder(this)
             .setTitle("MP3 Quality chunein")
             .setItems(audioQualities) { _, which ->
                 audioQualitySpinner.setSelection(which)
                 startDownload(isAudio = true, overrideQuality = audioQualities[which])
             }
             .setNegativeButton("Cancel", null)
-            .show()
+            .create()
+        dialog.show()
+        applyGlassDialog(dialog)
     }
 
     private fun updateYtDlp() {
@@ -706,12 +749,94 @@ root.addView(devCredit)
             try {
                 YoutubeDL.getInstance().updateYoutubeDL(this)
                 runOnUiThread {
-                    statusText.text = "Update complete! Ab koi bhi video ya MP3 download karein."
+                    statusText.text = "Update complete! Ab koi bhi video, MP3 ya photo download karein."
                     Toast.makeText(this, "Engine Updated!", Toast.LENGTH_SHORT).show()
                 }
             } catch (e: Exception) {
                 runOnUiThread {
                     statusText.text = "Update error: ${e.message}"
+                }
+            }
+        }
+    }
+
+    private fun startCommunityPostDownload() {
+        val url = urlInput.text.toString().trim()
+        if (url.isEmpty()) {
+            Toast.makeText(this, "Pehle kisi bhi post ya photo ka link paste karein!", Toast.LENGTH_SHORT).show()
+            return
+        }
+        statusText.text = "Photo dhoondh raha hai..."
+        progressBar.progress = 20
+
+        val downloadDir = File(
+            Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS),
+            "MediaGrab"
+        )
+        if (!downloadDir.exists()) downloadDir.mkdirs()
+
+        thread {
+            try {
+                val directImage = url.lowercase().let {
+                    it.contains(".jpg") || it.contains(".jpeg") || it.contains(".png") || it.contains(".webp")
+                }
+
+                val imageUrl: String? = if (directImage) {
+                    url
+                } else {
+                    val conn = URL(url).openConnection() as HttpURLConnection
+                    conn.setRequestProperty(
+                        "User-Agent",
+                        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
+                    )
+                    conn.instanceFollowRedirects = true
+                    conn.connectTimeout = 15000
+                    conn.readTimeout = 15000
+                    val html = conn.inputStream.bufferedReader().use { it.readText() }
+
+                    val ogRegex = Regex("""(?:property="og:image"|name="twitter:image")\s+content="([^"]+)"""")
+                    val match = ogRegex.find(html)
+                    match?.groupValues?.get(1)?.replace("&amp;", "&")
+                }
+
+                if (imageUrl.isNullOrEmpty()) {
+                    runOnUiThread {
+                        progressBar.progress = 0
+                        statusText.text = "Is link mein koi public photo nahi mili. (Private/login posts supported nahi hain.)"
+                    }
+                    return@thread
+                }
+
+                runOnUiThread {
+                    progressBar.progress = 60
+                    statusText.text = "Photo mil gayi! Download ho rahi hai..."
+                }
+
+                val imgConn = URL(imageUrl).openConnection() as HttpURLConnection
+                imgConn.setRequestProperty("User-Agent", "Mozilla/5.0")
+                imgConn.instanceFollowRedirects = true
+                val ext = when {
+                    imageUrl.contains(".png", ignoreCase = true) -> "png"
+                    imageUrl.contains(".webp", ignoreCase = true) -> "webp"
+                    else -> "jpg"
+                }
+                val outFile = File(downloadDir, "Photo_${System.currentTimeMillis()}.$ext")
+
+                imgConn.inputStream.use { input ->
+                    outFile.outputStream().use { output ->
+                        input.copyTo(output)
+                    }
+                }
+
+                runOnUiThread {
+                    progressBar.progress = 100
+                    statusText.text = "Done! Photo 'Download/MediaGrab' mein save ho gayi: ${outFile.name}"
+                    Toast.makeText(this, "Photo Download Complete!", Toast.LENGTH_LONG).show()
+                }
+            } catch (e: Exception) {
+                runOnUiThread {
+                    progressBar.progress = 0
+                    statusText.text = "Error: ${e.message}"
                 }
             }
         }
@@ -734,11 +859,10 @@ root.addView(devCredit)
         statusText.text = "Download shuru ho raha hai ($typeLabel - $selectedQuality)..."
         progressBar.progress = 0
         isPaused = false
-lastDownloadIsAudio = isAudio
-lastDownloadQuality = selectedQuality
-btnPauseResume.isEnabled = true
-btnPauseResume.text = "⏸ Pause / Stop"
-
+        lastDownloadIsAudio = isAudio
+        lastDownloadQuality = selectedQuality
+        btnPauseResume.isEnabled = true
+        btnPauseResume.text = "⏸ Pause / Stop"
 
         val downloadDir = File(
             Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS),
@@ -750,9 +874,8 @@ btnPauseResume.text = "⏸ Pause / Stop"
             try {
                 val request = YoutubeDLRequest(url)
                 request.addOption("-o", "${downloadDir.absolutePath}/%(title)s.%(ext)s")
-
-request.addOption("--concurrent-fragments", "4")
-request.addOption("--no-playlist")
+                request.addOption("--concurrent-fragments", "4")
+                request.addOption("--no-playlist")
 
                 if (isAudio) {
                     val bitrate = when (selectedQuality) {
@@ -777,7 +900,7 @@ request.addOption("--no-playlist")
                     request.addOption("--merge-output-format", "mp4")
                 }
 
-                YoutubeDL.getInstance().execute(request,currentProcessId) { progress, _, _ ->
+                YoutubeDL.getInstance().execute(request, currentProcessId) { progress, _, _ ->
                     val pct = progress.toInt().coerceIn(0, 100)
                     runOnUiThread {
                         progressBar.progress = pct
@@ -793,9 +916,8 @@ request.addOption("--no-playlist")
             } catch (e: Exception) {
                 runOnUiThread {
                     if (!isPaused) {
-    statusText.text = "Error: ${e.message}"
-}
-
+                        statusText.text = "Error: ${e.message}"
+                    }
                 }
             }
         }
