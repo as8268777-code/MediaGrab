@@ -317,13 +317,11 @@ class MainActivity : AppCompatActivity() {
         )
     }
 
-    // Updated Glass Dialog Fix (saaf aur readable popup + button colors)
+    // Updated Glass Dialog Fix (Dark Mode aur Clean Light dono mein saaf dikhega)
     private fun applyGlassDialog(dialog: AlertDialog) {
         val t = themes[currentThemeIndex]
-        val isLight = t.name == "Clean Light"
-        val dialogBg = if (isLight) "#F5FFFFFF" else "#EC0F172A"
-        dialog.window?.setBackgroundDrawable(roundedBg(dialogBg, 22f, t.cardStroke, 1.4f))
-        val btnColor = Color.parseColor(if (isLight) "#4F46E5" else "#A78BFA")
+        dialog.window?.setBackgroundDrawable(roundedBg("#EC0F172A", 22f, t.cardStroke, 1.4f))
+        val btnColor = Color.parseColor("#A78BFA")
         dialog.getButton(AlertDialog.BUTTON_POSITIVE)?.setTextColor(btnColor)
         dialog.getButton(AlertDialog.BUTTON_NEGATIVE)?.setTextColor(btnColor)
         dialog.getButton(AlertDialog.BUTTON_NEUTRAL)?.setTextColor(btnColor)
