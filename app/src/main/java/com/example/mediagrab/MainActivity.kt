@@ -120,7 +120,7 @@ class MainActivity : AppCompatActivity() {
             titleText = "#FFFFFF", subText = "#AAAAAA", labelText = "#BBBBBB",
             primaryBtn = "#222222", secondaryBtn = "#1A1A1A",
             neutralBtn = "#111111", neutralBtnText = "#FFFFFF",
-            dangerText = "#FF5555", spinnerBg = "#111111"
+            dangerText = "#FF5555", spinnerBg = "#111111",hintText = "#666666"
         )
 
     )
