@@ -22,6 +22,7 @@ import android.provider.MediaStore
 import android.text.InputFilter
 import android.text.InputType
 import android.view.Gravity
+import android.view.View
 import android.view.ViewGroup
 import android.widget.ArrayAdapter
 import android.widget.Button
@@ -172,6 +173,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var btnAudio: Button
     private lateinit var btnPhoto: Button
     private lateinit var btnPauseResume: Button
+    private lateinit var btnUpdate: Button
     private val currentProcessId = "mediagrab_download"
     private var isPaused = false
     private var lastDownloadIsAudio = false
@@ -195,7 +197,7 @@ class MainActivity : AppCompatActivity() {
         return String.format("%02d:%02d", min, sec)
     }
 
-    // App ka Private Internal Storage (Gallery aur File Manager se bilkul hidden)
+    // App ka Private Internal Storage (Gallery aur File Manager se hidden)
     private fun getVaultFolder(subFolder: String): File {
         val dir = File(filesDir, "MediaGrab/$subFolder")
         if (!dir.exists()) dir.mkdirs()
@@ -629,6 +631,21 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
+        // Update Engine button wapas main screen par
+        btnUpdate = Button(this).apply {
+            text = "🔄 Update Engine (yt-dlp)"
+            isAllCaps = false
+            textSize = 14f
+            setTypeface(null, Typeface.BOLD)
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                dp(46)
+            ).apply {
+                topMargin = dp(12)
+            }
+            setOnClickListener { updateYtDlp() }
+        }
+
         // Status Card
         statusCard = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -672,6 +689,7 @@ class MainActivity : AppCompatActivity() {
         root.addView(btnAudio)
         root.addView(btnPhoto)
         root.addView(btnPauseResume)
+        root.addView(btnUpdate)
         root.addView(statusCard)
 
         val devCredit = TextView(this).apply {
@@ -695,6 +713,22 @@ class MainActivity : AppCompatActivity() {
             try {
                 YoutubeDL.getInstance().init(this)
                 FFmpeg.getInstance().init(this)
+
+                // Auto-Update: Har 3 din mein ek baar background mein apne-aap update hoga
+                val lastUpdate = getPrefs().getLong("last_ytdlp_update", 0L)
+                val threeDaysMs = 3L * 24 * 60 * 60 * 1000
+                if (System.currentTimeMillis() - lastUpdate > threeDaysMs) {
+                    runOnUiThread {
+                        statusText.text = "Engine auto-update ho raha hai..."
+                    }
+                    try {
+                        YoutubeDL.getInstance().updateYoutubeDL(this)
+                        getPrefs().edit().putLong("last_ytdlp_update", System.currentTimeMillis()).apply()
+                    } catch (_: Exception) {
+                        // Offline hone par app crash nahi hoga
+                    }
+                }
+
                 runOnUiThread {
                     statusText.text = "Ready! Private Vault dekhne ke liye upar ⚙️ Settings mein jayein."
                 }
@@ -706,15 +740,14 @@ class MainActivity : AppCompatActivity() {
         handleShareIntent(intent)
     }
 
-    // Main Settings Menu (Theme, Private Vault, PIN Lock, Update Engine)
+    // Main Settings Menu (Theme, Private Vault, PIN Lock)
     private fun showSettingsDialog() {
         val currentPin = getPrefs().getString("vault_pin", "") ?: ""
         val pinStatus = if (currentPin.isEmpty()) "Off" else "On"
         val options = arrayOf(
             "🔒 My Private Vault (Videos | MP3 | Photos)",
             "🎨 Theme (${themes[currentThemeIndex].name})",
-            "🔐 Vault PIN Lock ($pinStatus)",
-            "🔄 Update Engine (yt-dlp)"
+            "🔐 Vault PIN Lock ($pinStatus)"
         )
 
         val dialog = AlertDialog.Builder(this)
@@ -723,8 +756,7 @@ class MainActivity : AppCompatActivity() {
                 when (which) {
                     0 -> openVaultWithPinCheck()
                     1 -> showThemePickerDialog()
-                    2 -> showPinSettingsDialog()
-                    else -> updateYtDlp()
+                    else -> showPinSettingsDialog()
                 }
             }
             .setNegativeButton("Close", null)
@@ -885,12 +917,21 @@ class MainActivity : AppCompatActivity() {
         }
 
         val dialog = Dialog(this, android.R.style.Theme_Black_NoTitleBar_Fullscreen)
-        val root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
+        val root = FrameLayout(this).apply {
             setBackgroundColor(Color.BLACK)
             layoutParams = ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT
+            )
+        }
+
+        val imageView = ImageView(this).apply {
+            setImageBitmap(bitmap)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            layoutParams = FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                Gravity.CENTER
             )
         }
 
@@ -899,24 +940,26 @@ class MainActivity : AppCompatActivity() {
             textSize = 15f
             setTypeface(null, Typeface.BOLD)
             setTextColor(Color.WHITE)
-            setPadding(dp(16), dp(36), dp(16), dp(10))
+            setBackgroundColor(Color.parseColor("#99000000"))
+            setPadding(dp(16), dp(24), dp(16), dp(10))
             maxLines = 1
-        }
-
-        val imageView = ImageView(this).apply {
-            setImageBitmap(bitmap)
-            scaleType = ImageView.ScaleType.FIT_CENTER
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                0,
-                1f
+            layoutParams = FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.WRAP_CONTENT,
+                Gravity.TOP
             )
         }
 
         val bottomRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
+            setBackgroundColor(Color.parseColor("#99000000"))
             setPadding(dp(12), dp(12), dp(12), dp(24))
             gravity = Gravity.CENTER
+            layoutParams = FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.WRAP_CONTENT,
+                Gravity.BOTTOM
+            )
         }
 
         val btnBack = Button(this).apply {
@@ -958,15 +1001,23 @@ class MainActivity : AppCompatActivity() {
         bottomRow.addView(btnSave)
         bottomRow.addView(btnDel)
 
-        root.addView(topBar)
+        var controlsVisible = true
+        imageView.setOnClickListener {
+            controlsVisible = !controlsVisible
+            val vis = if (controlsVisible) View.VISIBLE else View.GONE
+            topBar.visibility = vis
+            bottomRow.visibility = vis
+        }
+
         root.addView(imageView)
+        root.addView(topBar)
         root.addView(bottomRow)
 
         dialog.setContentView(root)
         dialog.show()
     }
 
-    // Custom Pro Video & Audio Player (Play/Pause, -10s/+10s, Volume +/-, SeekBar, Landscape)
+    // Custom Full-Screen Video & Audio Player (Tap anywhere to hide/show controls)
     private fun showFullScreenMediaPlayer(file: File, subFolder: String, title: String) {
         val t = themes[currentThemeIndex]
         val isAudio = subFolder == "MP3" || file.extension.lowercase() in listOf("mp3", "m4a", "wav")
@@ -977,30 +1028,14 @@ class MainActivity : AppCompatActivity() {
         var isLandscape = false
         var isUserSeeking = false
         var isPlayerActive = true
+        var controlsVisible = true
 
-        val root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
+        // Root FrameLayout taaki video poori screen pe fit rahe aur controls uske upar overlay hon
+        val root = FrameLayout(this).apply {
             setBackgroundColor(Color.BLACK)
             layoutParams = ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT
-            )
-        }
-
-        val topBar = TextView(this).apply {
-            text = file.name
-            textSize = 15f
-            setTypeface(null, Typeface.BOLD)
-            setTextColor(Color.WHITE)
-            setPadding(dp(16), dp(22), dp(16), dp(6))
-            maxLines = 1
-        }
-
-        val mediaContainer = FrameLayout(this).apply {
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                0,
-                1f
             )
         }
 
@@ -1017,7 +1052,7 @@ class MainActivity : AppCompatActivity() {
                     Gravity.CENTER
                 )
             }
-            mediaContainer.addView(audioBadge)
+            root.addView(audioBadge)
         }
 
         val videoView = VideoView(this).apply {
@@ -1028,13 +1063,35 @@ class MainActivity : AppCompatActivity() {
             )
         }
         videoView.setVideoURI(Uri.fromFile(file))
-        mediaContainer.addView(videoView)
+        root.addView(videoView)
 
-        // Control Panel (SeekBar + Time)
+        val topBar = TextView(this).apply {
+            text = file.name
+            textSize = 15f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(Color.WHITE)
+            setBackgroundColor(Color.parseColor("#B3000000"))
+            setPadding(dp(16), dp(20), dp(16), dp(10))
+            maxLines = 1
+            layoutParams = FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.WRAP_CONTENT,
+                Gravity.TOP
+            )
+        }
+
+        // Control Panel overlay at Bottom
         val controlsPanel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            background = roundedBg("#DD0B0F1A", 20f, "#33FFFFFF", 1f)
+            background = roundedBg("#CC0B0F1A", 20f, "#33FFFFFF", 1f)
             setPadding(dp(12), dp(10), dp(12), dp(14))
+            layoutParams = FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.WRAP_CONTENT,
+                Gravity.BOTTOM
+            ).apply {
+                setMargins(dp(6), 0, dp(6), dp(8))
+            }
         }
 
         val seekRow = LinearLayout(this).apply {
@@ -1247,7 +1304,6 @@ class MainActivity : AppCompatActivity() {
         controlsPanel.addView(bottomRow)
 
         root.addView(topBar)
-        root.addView(mediaContainer)
         root.addView(controlsPanel)
 
         val updateProgress = object : Runnable {
@@ -1263,6 +1319,18 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
+        // Video par tap karne se controls hide / show honge
+        val toggleControls = View.OnClickListener {
+            if (!isAudio) {
+                controlsVisible = !controlsVisible
+                val vis = if (controlsVisible) View.VISIBLE else View.GONE
+                topBar.visibility = vis
+                controlsPanel.visibility = vis
+            }
+        }
+        root.setOnClickListener(toggleControls)
+        videoView.setOnClickListener(toggleControls)
+
         videoView.setOnPreparedListener { mp ->
             seekBar.max = mp.duration
             timeTotal.text = formatTime(mp.duration)
@@ -1273,16 +1341,9 @@ class MainActivity : AppCompatActivity() {
 
         videoView.setOnCompletionListener {
             btnPlayPause.text = "▶️ Play"
-        }
-
-        videoView.setOnClickListener {
-            if (videoView.isPlaying) {
-                videoView.pause()
-                btnPlayPause.text = "▶️ Play"
-            } else {
-                videoView.start()
-                btnPlayPause.text = "⏸ Pause"
-            }
+            controlsVisible = true
+            topBar.visibility = View.VISIBLE
+            controlsPanel.visibility = View.VISIBLE
         }
 
         seekBar.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
@@ -1343,6 +1404,8 @@ class MainActivity : AppCompatActivity() {
         btnPhoto.setTextColor(Color.parseColor(t.neutralBtnText))
         btnPauseResume.background = roundedBg(t.neutralBtn, 14f, t.cardStroke, 1f)
         btnPauseResume.setTextColor(Color.parseColor(t.neutralBtnText))
+        btnUpdate.background = roundedBg(t.neutralBtn, 14f, t.cardStroke, 1f)
+        btnUpdate.setTextColor(Color.parseColor(t.neutralBtnText))
 
         statusCard.background = roundedBg(t.card, 18f, t.cardStroke, 1f)
         statusText.setTextColor(Color.parseColor(t.titleText))
@@ -1440,6 +1503,7 @@ class MainActivity : AppCompatActivity() {
         thread {
             try {
                 YoutubeDL.getInstance().updateYoutubeDL(this)
+                getPrefs().edit().putLong("last_ytdlp_update", System.currentTimeMillis()).apply()
                 runOnUiThread {
                     statusText.text = "Update complete! Ab koi bhi video, MP3 ya photo download karein."
                     Toast.makeText(this, "Engine Updated!", Toast.LENGTH_SHORT).show()
