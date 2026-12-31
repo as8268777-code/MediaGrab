@@ -2,25 +2,32 @@ package com.example.mediagrab
 
 import android.app.AlertDialog
 import android.content.ClipboardManager
+import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
+import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.os.Environment
+import android.provider.MediaStore
 import android.view.Gravity
 import android.widget.ArrayAdapter
 import android.widget.Button
 import android.widget.EditText
 import android.widget.HorizontalScrollView
+import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.MediaController
 import android.widget.ProgressBar
 import android.widget.ScrollView
 import android.widget.Spinner
 import android.widget.TextView
 import android.widget.Toast
+import android.widget.VideoView
 import androidx.appcompat.app.AppCompatActivity
 import com.yausername.ffmpeg.FFmpeg
 import com.yausername.youtubedl_android.YoutubeDL
@@ -162,6 +169,97 @@ class MainActivity : AppCompatActivity() {
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
+    // App ka 100% Private Internal Storage (Gallery aur File Manager se bilkul hidden)
+    private fun getVaultFolder(subFolder: String): File {
+        val dir = File(filesDir, "MediaGrab/$subFolder")
+        if (!dir.exists()) dir.mkdirs()
+        return dir
+    }
+
+    // Optional: User chahe toh file ko Gallery / File Manager mein export/save kar sakta hai
+    private fun exportToPublicStorage(file: File, subFolder: String) {
+        thread {
+            try {
+                val ext = file.extension.lowercase()
+                val mimeType = when {
+                    subFolder == "Photos" || ext in listOf("jpg", "jpeg") -> "image/jpeg"
+                    ext == "png" -> "image/png"
+                    ext == "webp" -> "image/webp"
+                    subFolder == "MP3" || ext == "mp3" -> "audio/mpeg"
+                    ext == "m4a" -> "audio/mp4"
+                    ext == "wav" -> "audio/wav"
+                    ext == "mkv" -> "video/x-matroska"
+                    ext == "webm" -> "video/webm"
+                    else -> "video/mp4"
+                }
+
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    val collection: Uri
+                    val relativePath: String
+                    when (subFolder) {
+                        "Photos" -> {
+                            collection = MediaStore.Images.Media.EXTERNAL_CONTENT_URI
+                            relativePath = "${Environment.DIRECTORY_PICTURES}/MediaGrab"
+                        }
+                        "MP3" -> {
+                            collection = MediaStore.Audio.Media.EXTERNAL_CONTENT_URI
+                            relativePath = "${Environment.DIRECTORY_MUSIC}/MediaGrab"
+                        }
+                        else -> {
+                            collection = MediaStore.Video.Media.EXTERNAL_CONTENT_URI
+                            relativePath = "${Environment.DIRECTORY_MOVIES}/MediaGrab"
+                        }
+                    }
+
+                    val values = ContentValues().apply {
+                        put(MediaStore.MediaColumns.DISPLAY_NAME, file.name)
+                        put(MediaStore.MediaColumns.MIME_TYPE, mimeType)
+                        put(MediaStore.MediaColumns.RELATIVE_PATH, relativePath)
+                    }
+
+                    val uri = contentResolver.insert(collection, values)
+                        ?: throw Exception("Storage access nahi mila")
+
+                    contentResolver.openOutputStream(uri)?.use { out ->
+                        file.inputStream().use { input ->
+                            input.copyTo(out)
+                        }
+                    } ?: throw Exception("File likhi nahi ja saki")
+
+                    runOnUiThread {
+                        Toast.makeText(
+                            this,
+                            "Save ho gayi! ($relativePath)",
+                            Toast.LENGTH_LONG
+                        ).show()
+                    }
+                } else {
+                    val publicDir = when (subFolder) {
+                        "Photos" -> Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES)
+                        "MP3" -> Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC)
+                        else -> Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES)
+                    }
+                    val targetDir = File(publicDir, "MediaGrab")
+                    if (!targetDir.exists()) targetDir.mkdirs()
+                    val destFile = File(targetDir, file.name)
+                    file.copyTo(destFile, overwrite = true)
+
+                    runOnUiThread {
+                        Toast.makeText(
+                            this,
+                            "Save ho gayi! (${targetDir.name}/${destFile.name})",
+                            Toast.LENGTH_LONG
+                        ).show()
+                    }
+                }
+            } catch (e: Exception) {
+                runOnUiThread {
+                    Toast.makeText(this, "Save error: ${e.message}", Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+    }
+
     private fun roundedBg(colorHex: String, radiusDp: Float = 16f, strokeHex: String? = null, strokeDp: Float = 1f): GradientDrawable {
         val density = resources.displayMetrics.density
         return GradientDrawable().apply {
@@ -243,7 +341,7 @@ class MainActivity : AppCompatActivity() {
         topRow.addView(btnTheme)
 
         subtitleText = TextView(this).apply {
-            text = "All-in-One Video, MP3 & Photo Downloader"
+            text = "100% Private In-App Vault & Player"
             textSize = 13f
             setPadding(0, dp(4), 0, dp(12))
         }
@@ -408,7 +506,6 @@ class MainActivity : AppCompatActivity() {
             setOnClickListener { startDownload(isAudio = true) }
         }
 
-        // Photo Download Button (NEW)
         btnPhoto = Button(this).apply {
             text = "🖼️ Download Photo (Post / Image)"
             isAllCaps = false
@@ -423,9 +520,8 @@ class MainActivity : AppCompatActivity() {
             setOnClickListener { startCommunityPostDownload() }
         }
 
-        // Open Downloads Button
         btnDownloads = Button(this).apply {
-            text = "📂 My Downloads (Videos, MP3 & Photos)"
+            text = "🔒 My Private Vault (Videos | MP3 | Photos)"
             isAllCaps = false
             textSize = 14f
             setTypeface(null, Typeface.BOLD)
@@ -435,7 +531,7 @@ class MainActivity : AppCompatActivity() {
             ).apply {
                 topMargin = dp(12)
             }
-            setOnClickListener { showDownloadsDialog() }
+            setOnClickListener { showVaultFolderPicker() }
         }
 
         btnPauseResume = Button(this).apply {
@@ -545,7 +641,7 @@ class MainActivity : AppCompatActivity() {
                 YoutubeDL.getInstance().init(this)
                 FFmpeg.getInstance().init(this)
                 runOnUiThread {
-                    statusText.text = "Ready! Pehli baar 'Update Engine (yt-dlp)' zaroor dabayein."
+                    statusText.text = "Ready! Sab files app ke andar private folders mein save hongi."
                 }
             } catch (e: Exception) {
                 runOnUiThread { statusText.text = "Init error: ${e.message}" }
@@ -555,19 +651,42 @@ class MainActivity : AppCompatActivity() {
         handleShareIntent(intent)
     }
 
-    private fun showDownloadsDialog() {
-        val downloadDir = File(
-            Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS),
-            "MediaGrab"
-        )
-        if (!downloadDir.exists()) downloadDir.mkdirs()
+    // 3 alag-alag folder dikhane wala Private Vault picker
+    private fun showVaultFolderPicker() {
+        val videoCount = getVaultFolder("Videos").listFiles()?.count { it.isFile } ?: 0
+        val audioCount = getVaultFolder("MP3").listFiles()?.count { it.isFile } ?: 0
+        val photoCount = getVaultFolder("Photos").listFiles()?.count { it.isFile } ?: 0
 
-        val files = downloadDir.listFiles()?.filter { it.isFile }?.sortedByDescending { it.lastModified() }.orEmpty()
+        val folders = arrayOf(
+            "🎬 Videos ($videoCount)",
+            "🎵 MP3 / Audio ($audioCount)",
+            "🖼️ Photos ($photoCount)"
+        )
+
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("🔒 My Private Vault")
+            .setItems(folders) { _, which ->
+                when (which) {
+                    0 -> showFolderFilesDialog("Videos", "🎬 Videos")
+                    1 -> showFolderFilesDialog("MP3", "🎵 MP3 / Audio")
+                    else -> showFolderFilesDialog("Photos", "🖼️ Photos")
+                }
+            }
+            .setNegativeButton("Close", null)
+            .create()
+        dialog.show()
+        applyGlassDialog(dialog)
+    }
+
+    private fun showFolderFilesDialog(subFolder: String, title: String) {
+        val dir = getVaultFolder(subFolder)
+        val files = dir.listFiles()?.filter { it.isFile }?.sortedByDescending { it.lastModified() }.orEmpty()
         if (files.isEmpty()) {
             val dialog = AlertDialog.Builder(this)
-                .setTitle("My Downloads")
-                .setMessage("Abhi koi file download nahi hui hai.\nFolder: Download/MediaGrab")
-                .setPositiveButton("OK", null)
+                .setTitle(title)
+                .setMessage("Is folder mein abhi koi file nahi hai.\nSab downloads sirf is app ke andar hi rahenge.")
+                .setPositiveButton("Back") { _, _ -> showVaultFolderPicker() }
+                .setNegativeButton("Close", null)
                 .create()
             dialog.show()
             applyGlassDialog(dialog)
@@ -576,37 +695,129 @@ class MainActivity : AppCompatActivity() {
 
         val fileNames = files.map { it.name }.toTypedArray()
         val dialog = AlertDialog.Builder(this)
-            .setTitle("Downloaded Files (${files.size})")
+            .setTitle("$title (${files.size})")
             .setItems(fileNames) { _, which ->
-                openDownloadedFile(files[which])
+                openDownloadedFile(files[which], subFolder, title)
             }
+            .setPositiveButton("Back") { _, _ -> showVaultFolderPicker() }
             .setNegativeButton("Close", null)
             .create()
         dialog.show()
         applyGlassDialog(dialog)
     }
 
-    private fun openDownloadedFile(file: File) {
-        try {
-            val uri = Uri.fromFile(file)
-            val mimeType = when (file.extension.lowercase()) {
-                "mp4", "mkv", "webm" -> "video/*"
-                "mp3", "m4a", "wav" -> "audio/*"
-                "jpg", "jpeg", "png", "webp" -> "image/*"
-                else -> "*/*"
-            }
-            val intent = Intent(Intent.ACTION_VIEW).apply {
-                setDataAndType(uri, mimeType)
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            }
-            startActivity(intent)
-        } catch (e: Exception) {
-            Toast.makeText(
-                this,
-                "File Manager -> Download/MediaGrab se kholein: ${file.name}",
-                Toast.LENGTH_LONG
-            ).show()
+    private fun openDownloadedFile(file: File, subFolder: String, title: String) {
+        val ext = file.extension.lowercase()
+        when {
+            subFolder == "Photos" || ext in listOf("jpg", "jpeg", "png", "webp") ->
+                showInAppImageViewer(file, subFolder, title)
+            else ->
+                showInAppMediaPlayer(file, subFolder, title)
         }
+    }
+
+    private fun showInAppImageViewer(file: File, subFolder: String, title: String) {
+        val bitmap = BitmapFactory.decodeFile(file.absolutePath)
+        if (bitmap == null) {
+            Toast.makeText(this, "Photo load nahi ho saki.", Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        val container = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(12), dp(12), dp(12), dp(12))
+            gravity = Gravity.CENTER
+        }
+
+        val imageView = ImageView(this).apply {
+            setImageBitmap(bitmap)
+            adjustViewBounds = true
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                dp(420)
+            )
+        }
+        container.addView(imageView)
+
+        val dialog = AlertDialog.Builder(this)
+            .setTitle(file.name)
+            .setView(container)
+            .setPositiveButton("Save to Gallery") { _, _ ->
+                exportToPublicStorage(file, subFolder)
+            }
+            .setNeutralButton("Back") { _, _ -> showFolderFilesDialog(subFolder, title) }
+            .setNegativeButton("Delete") { _, _ ->
+                if (file.delete()) {
+                    Toast.makeText(this, "Photo delete ho gayi!", Toast.LENGTH_SHORT).show()
+                }
+                showFolderFilesDialog(subFolder, title)
+            }
+            .create()
+        dialog.show()
+        applyGlassDialog(dialog)
+    }
+
+    private fun showInAppMediaPlayer(file: File, subFolder: String, title: String) {
+        val container = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(10), dp(10), dp(10), dp(10))
+            gravity = Gravity.CENTER
+        }
+
+        val isAudio = subFolder == "MP3" || file.extension.lowercase() in listOf("mp3", "m4a", "wav")
+        if (isAudio) {
+            val audioBadge = TextView(this).apply {
+                text = "🎵 Now Playing Audio"
+                textSize = 15f
+                setTypeface(null, Typeface.BOLD)
+                setTextColor(Color.WHITE)
+                gravity = Gravity.CENTER
+                setPadding(0, dp(10), 0, dp(10))
+            }
+            container.addView(audioBadge)
+        }
+
+        val videoView = VideoView(this).apply {
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                if (isAudio) dp(120) else dp(320)
+            )
+        }
+
+        val mediaController = MediaController(this)
+        mediaController.setAnchorView(videoView)
+        videoView.setMediaController(mediaController)
+        videoView.setVideoURI(Uri.fromFile(file))
+
+        container.addView(videoView)
+
+        val dialog = AlertDialog.Builder(this)
+            .setTitle(file.name)
+            .setView(container)
+            .setPositiveButton("Save to Gallery") { _, _ ->
+                exportToPublicStorage(file, subFolder)
+            }
+            .setNeutralButton("Back") { d, _ ->
+                videoView.stopPlayback()
+                d.dismiss()
+                showFolderFilesDialog(subFolder, title)
+            }
+            .setNegativeButton("Delete") { _, _ ->
+                videoView.stopPlayback()
+                if (file.delete()) {
+                    Toast.makeText(this, "File delete ho gayi!", Toast.LENGTH_SHORT).show()
+                }
+                showFolderFilesDialog(subFolder, title)
+            }
+            .setOnDismissListener {
+                videoView.stopPlayback()
+            }
+            .create()
+
+        dialog.show()
+        applyGlassDialog(dialog)
+        videoView.start()
     }
 
     private fun applyTheme(index: Int) {
@@ -769,11 +980,7 @@ class MainActivity : AppCompatActivity() {
         statusText.text = "Photo dhoondh raha hai..."
         progressBar.progress = 20
 
-        val downloadDir = File(
-            Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS),
-            "MediaGrab"
-        )
-        if (!downloadDir.exists()) downloadDir.mkdirs()
+        val downloadDir = getVaultFolder("Photos")
 
         thread {
             try {
@@ -830,8 +1037,8 @@ class MainActivity : AppCompatActivity() {
 
                 runOnUiThread {
                     progressBar.progress = 100
-                    statusText.text = "Done! Photo 'Download/MediaGrab' mein save ho gayi: ${outFile.name}"
-                    Toast.makeText(this, "Photo Download Complete!", Toast.LENGTH_LONG).show()
+                    statusText.text = "Done! 'My Private Vault -> Photos' mein dekhein."
+                    Toast.makeText(this, "Photo Private Vault mein save ho gayi!", Toast.LENGTH_LONG).show()
                 }
             } catch (e: Exception) {
                 runOnUiThread {
@@ -864,11 +1071,7 @@ class MainActivity : AppCompatActivity() {
         btnPauseResume.isEnabled = true
         btnPauseResume.text = "⏸ Pause / Stop"
 
-        val downloadDir = File(
-            Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS),
-            "MediaGrab"
-        )
-        if (!downloadDir.exists()) downloadDir.mkdirs()
+        val downloadDir = if (isAudio) getVaultFolder("MP3") else getVaultFolder("Videos")
 
         thread {
             try {
@@ -910,8 +1113,9 @@ class MainActivity : AppCompatActivity() {
 
                 runOnUiThread {
                     progressBar.progress = 100
-                    statusText.text = "Done! 'My Downloads' button se dekhein (Downloads/MediaGrab)."
-                    Toast.makeText(this, "Download Complete!", Toast.LENGTH_LONG).show()
+                    val folderName = if (isAudio) "MP3 / Audio" else "Videos"
+                    statusText.text = "Done! 'My Private Vault -> $folderName' mein play karein."
+                    Toast.makeText(this, "Private Vault mein Save Complete!", Toast.LENGTH_LONG).show()
                 }
             } catch (e: Exception) {
                 runOnUiThread {
