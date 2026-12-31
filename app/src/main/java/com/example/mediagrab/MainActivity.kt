@@ -7,6 +7,7 @@ import android.content.Intent
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.net.Uri
 import android.os.Bundle
 import android.os.Environment
 import android.view.Gravity
@@ -21,6 +22,7 @@ import android.widget.Spinner
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.FileProvider
 import com.yausername.ffmpeg.FFmpeg
 import com.yausername.youtubedl_android.YoutubeDL
 import com.yausername.youtubedl_android.YoutubeDLRequest
@@ -129,6 +131,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var audioQualitySpinner: Spinner
     private lateinit var btnVideo: Button
     private lateinit var btnAudio: Button
+    private lateinit var btnDownloads: Button
     private lateinit var btnUpdate: Button
     private lateinit var statusCard: LinearLayout
     private lateinit var progressBar: ProgressBar
@@ -324,7 +327,7 @@ class MainActivity : AppCompatActivity() {
                 android.R.layout.simple_spinner_dropdown_item,
                 videoQualities
             )
-            setSelection(2) // Default: 720p
+            setSelection(2)
         }
 
         audioLabel = TextView(this).apply {
@@ -341,7 +344,7 @@ class MainActivity : AppCompatActivity() {
                 android.R.layout.simple_spinner_dropdown_item,
                 audioQualities
             )
-            setSelection(2) // Default: 192k
+            setSelection(2)
         }
 
         qualityCard.addView(videoLabel)
@@ -378,6 +381,21 @@ class MainActivity : AppCompatActivity() {
                 topMargin = dp(12)
             }
             setOnClickListener { startDownload(isAudio = true) }
+        }
+
+        // Open Downloads Button (NEW)
+        btnDownloads = Button(this).apply {
+            text = "📂 My Downloads (Videos & MP3)"
+            isAllCaps = false
+            textSize = 14f
+            setTypeface(null, Typeface.BOLD)
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                dp(48)
+            ).apply {
+                topMargin = dp(12)
+            }
+            setOnClickListener { showDownloadsDialog() }
         }
 
         btnUpdate = Button(this).apply {
@@ -433,13 +451,13 @@ class MainActivity : AppCompatActivity() {
         root.addView(qualityCard)
         root.addView(btnVideo)
         root.addView(btnAudio)
+        root.addView(btnDownloads)
         root.addView(btnUpdate)
         root.addView(statusCard)
 
         scrollView.addView(root)
         setContentView(scrollView)
 
-        // Load saved theme (default: Glass Midnight)
         val prefs = getSharedPreferences("mediagrab_prefs", Context.MODE_PRIVATE)
         val savedIndex = prefs.getInt("theme_index", 0).coerceIn(0, themes.lastIndex)
         applyTheme(savedIndex)
@@ -457,6 +475,55 @@ class MainActivity : AppCompatActivity() {
         }
 
         handleShareIntent(intent)
+    }
+
+    private fun showDownloadsDialog() {
+        val downloadDir = File(
+            Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS),
+            "MediaGrab"
+        )
+        if (!downloadDir.exists()) downloadDir.mkdirs()
+
+        val files = downloadDir.listFiles()?.filter { it.isFile }?.sortedByDescending { it.lastModified() }.orEmpty()
+        if (files.isEmpty()) {
+            AlertDialog.Builder(this)
+                .setTitle("My Downloads")
+                .setMessage("Abhi koi file download nahi hui hai.\nFolder: Download/MediaGrab")
+                .setPositiveButton("OK", null)
+                .show()
+            return
+        }
+
+        val fileNames = files.map { it.name }.toTypedArray()
+        AlertDialog.Builder(this)
+            .setTitle("Downloaded Files (${files.size})")
+            .setItems(fileNames) { _, which ->
+                openDownloadedFile(files[which])
+            }
+            .setNegativeButton("Close", null)
+            .show()
+    }
+
+    private fun openDownloadedFile(file: File) {
+        try {
+            val uri = Uri.fromFile(file)
+            val mimeType = when (file.extension.lowercase()) {
+                "mp4", "mkv", "webm" -> "video/*"
+                "mp3", "m4a", "wav" -> "audio/*"
+                else -> "*/*"
+            }
+            val intent = Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(uri, mimeType)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            startActivity(intent)
+        } catch (e: Exception) {
+            Toast.makeText(
+                this,
+                "File Manager -> Download/MediaGrab se kholein: ${file.name}",
+                Toast.LENGTH_LONG
+            ).show()
+        }
     }
 
     private fun applyTheme(index: Int) {
@@ -488,6 +555,8 @@ class MainActivity : AppCompatActivity() {
 
         btnVideo.background = roundedBg(t.primaryBtn, 14f, "#33FFFFFF", 1f)
         btnAudio.background = roundedBg(t.secondaryBtn, 14f, "#33FFFFFF", 1f)
+        btnDownloads.background = roundedBg(t.neutralBtn, 14f, t.cardStroke, 1f)
+        btnDownloads.setTextColor(Color.parseColor(t.neutralBtnText))
         btnUpdate.background = roundedBg(t.neutralBtn, 14f, t.cardStroke, 1f)
         btnUpdate.setTextColor(Color.parseColor(t.neutralBtnText))
 
@@ -652,7 +721,7 @@ class MainActivity : AppCompatActivity() {
 
                 runOnUiThread {
                     progressBar.progress = 100
-                    statusText.text = "Done! Downloads/MediaGrab folder mein save ho gaya."
+                    statusText.text = "Done! 'My Downloads' button se dekhein (Downloads/MediaGrab)."
                     Toast.makeText(this, "Download Complete!", Toast.LENGTH_LONG).show()
                 }
             } catch (e: Exception) {
