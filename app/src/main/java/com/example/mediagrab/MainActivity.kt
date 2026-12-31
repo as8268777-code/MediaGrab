@@ -617,7 +617,7 @@ class MainActivity : AppCompatActivity() {
             try {
                 val request = YoutubeDLRequest(url)
                 request.addOption("-o", "${downloadDir.absolutePath}/%(title)s.%(ext)s")
-                request.addOption("--extractor-args", "youtube:player_client=android,web")
+                request.addOption("--extractor-args", "youtube:player_client=tv,web_safari,mweb")
 
                 if (isAudio) {
                     val bitrate = when (selectedQuality) {
@@ -631,11 +631,11 @@ class MainActivity : AppCompatActivity() {
                     request.addOption("--audio-quality", bitrate)
                 } else {
                     val format = when (selectedQuality) {
-                        "360p" -> "bestvideo[height<=360][ext=mp4]+bestaudio[ext=m4a]/best[height<=360][ext=mp4]/best[height<=360]"
-                        "480p" -> "bestvideo[height<=480][ext=mp4]+bestaudio[ext=m4a]/best[height<=480][ext=mp4]/best[height<=480]"
-                        "720p" -> "bestvideo[height<=720][ext=mp4]+bestaudio[ext=m4a]/best[height<=720][ext=mp4]/best[height<=720]"
-                        "1080p" -> "bestvideo[height<=1080][ext=mp4]+bestaudio[ext=m4a]/best[height<=1080][ext=mp4]/best[height<=1080]"
-                        "4K (2160p)" -> "bestvideo[height<=2160]+bestaudio/best[height<=2160]"
+                        "360p" -> "bestvideo[height<=360][ext=mp4]+bestaudio[ext=m4a]/best[height<=360]/best"
+                        "480p" -> "bestvideo[height<=480][ext=mp4]+bestaudio[ext=m4a]/best[height<=480]/best"
+                        "720p" -> "bestvideo[height<=720][ext=mp4]+bestaudio[ext=m4a]/best[height<=720]/best"
+                        "1080p" -> "bestvideo[height<=1080][ext=mp4]+bestaudio[ext=m4a]/best[height<=1080]/best"
+                        "4K (2160p)" -> "bestvideo[height<=2160]+bestaudio/best[height<=2160]/best"
                         else -> "bestvideo+bestaudio/best"
                     }
                     request.addOption("-f", format)
