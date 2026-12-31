@@ -1,29 +1,38 @@
 package com.example.mediagrab
 
 import android.app.AlertDialog
+import android.app.Dialog
 import android.content.ClipboardManager
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ActivityInfo
 import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.media.AudioManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Environment
+import android.os.Handler
+import android.os.Looper
 import android.provider.MediaStore
+import android.text.InputFilter
+import android.text.InputType
 import android.view.Gravity
+import android.view.ViewGroup
 import android.widget.ArrayAdapter
 import android.widget.Button
 import android.widget.EditText
+import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
 import android.widget.ImageView
 import android.widget.LinearLayout
-import android.widget.MediaController
 import android.widget.ProgressBar
 import android.widget.ScrollView
+import android.widget.SeekBar
 import android.widget.Spinner
 import android.widget.TextView
 import android.widget.Toast
@@ -50,8 +59,10 @@ class MainActivity : AppCompatActivity() {
         val titleText: String,
         val subText: String,
         val labelText: String,
-        val primaryBtn: String,
-        val secondaryBtn: String,
+        val primaryStart: String,
+        val primaryEnd: String,
+        val secondaryStart: String,
+        val secondaryEnd: String,
         val neutralBtn: String,
         val neutralBtnText: String,
         val dangerText: String,
@@ -61,73 +72,80 @@ class MainActivity : AppCompatActivity() {
 
     private val themes = listOf(
         AppTheme(
-            name = "Glass Midnight (Light Glass)",
-            bgStart = "#0F172A", bgEnd = "#1E1B4B",
-            card = "#40FFFFFF", cardStroke = "#55FFFFFF",
-            inputBg = "#330F172A", inputStroke = "#44FFFFFF",
-            titleText = "#FFFFFF", subText = "#E2E8F0", labelText = "#DDD6FE",
-            primaryBtn = "#7C3AED", secondaryBtn = "#0284C7",
-            neutralBtn = "#33FFFFFF", neutralBtnText = "#FFFFFF",
-            dangerText = "#FCA5A5", spinnerBg = "#330F172A", hintText = "#CBD5E1"
+            name = "Obsidian Aurora (Pro Glass)",
+            bgStart = "#0B0F1A", bgEnd = "#1E1B4B",
+            card = "#28FFFFFF", cardStroke = "#40FFFFFF",
+            inputBg = "#550B0F1A", inputStroke = "#45FFFFFF",
+            titleText = "#FFFFFF", subText = "#CBD5E1", labelText = "#C4B5FD",
+            primaryStart = "#7C3AED", primaryEnd = "#4F46E5",
+            secondaryStart = "#0284C7", secondaryEnd = "#06B6D4",
+            neutralBtn = "#2EFFFFFF", neutralBtnText = "#FFFFFF",
+            dangerText = "#FCA5A5", spinnerBg = "#550B0F1A", hintText = "#94A3B8"
         ),
         AppTheme(
             name = "Midnight Purple",
-            bgStart = "#0F0F1A", bgEnd = "#0F0F1A",
-            card = "#1A1A2E", cardStroke = "#2D2D4E",
-            inputBg = "#121224", inputStroke = "#2D2D4E",
+            bgStart = "#0F0F1A", bgEnd = "#16162A",
+            card = "#1A1A2E", cardStroke = "#32325A",
+            inputBg = "#121224", inputStroke = "#32325A",
             titleText = "#FFFFFF", subText = "#A0A3BD", labelText = "#C4B5FD",
-            primaryBtn = "#6C5CE7", secondaryBtn = "#0984E3",
+            primaryStart = "#6C5CE7", primaryEnd = "#8B5CF6",
+            secondaryStart = "#0984E3", secondaryEnd = "#00CEC9",
             neutralBtn = "#262645", neutralBtnText = "#E0E0FF",
             dangerText = "#FF6B6B", spinnerBg = "#252542", hintText = "#6E7191"
         ),
         AppTheme(
             name = "YouTube Red",
-            bgStart = "#0F0F0F", bgEnd = "#1A0505",
-            card = "#26FFFFFF", cardStroke = "#38FFFFFF",
-            inputBg = "#33000000", inputStroke = "#30FFFFFF",
+            bgStart = "#0F0F0F", bgEnd = "#1F0606",
+            card = "#22FFFFFF", cardStroke = "#35FFFFFF",
+            inputBg = "#40000000", inputStroke = "#35FFFFFF",
             titleText = "#FFFFFF", subText = "#E5E5E5", labelText = "#FF8A8A",
-            primaryBtn = "#E50914", secondaryBtn = "#B91C1C",
+            primaryStart = "#E50914", primaryEnd = "#B91C1C",
+            secondaryStart = "#DC2626", secondaryEnd = "#991B1B",
             neutralBtn = "#2C2C2C", neutralBtnText = "#FFFFFF",
-            dangerText = "#FF6B6B", spinnerBg = "#33000000", hintText = "#AAAAAA"
+            dangerText = "#FF6B6B", spinnerBg = "#40000000", hintText = "#AAAAAA"
         ),
         AppTheme(
             name = "Ocean Cyan",
             bgStart = "#07111E", bgEnd = "#0C2D48",
-            card = "#26FFFFFF", cardStroke = "#3D38BDF8",
-            inputBg = "#3307111E", inputStroke = "#3338BDF8",
+            card = "#26FFFFFF", cardStroke = "#4038BDF8",
+            inputBg = "#4007111E", inputStroke = "#3538BDF8",
             titleText = "#F0F9FF", subText = "#BAE6FD", labelText = "#7DD3FC",
-            primaryBtn = "#0284C7", secondaryBtn = "#0891B2",
+            primaryStart = "#0284C7", primaryEnd = "#0EA5E9",
+            secondaryStart = "#0891B2", secondaryEnd = "#14B8A6",
             neutralBtn = "#2638BDF8", neutralBtnText = "#E0F2FE",
-            dangerText = "#FB7185", spinnerBg = "#3307111E", hintText = "#93C5FD"
+            dangerText = "#FB7185", spinnerBg = "#4007111E", hintText = "#93C5FD"
         ),
         AppTheme(
             name = "Emerald Green",
             bgStart = "#071610", bgEnd = "#064E3B",
-            card = "#24FFFFFF", cardStroke = "#3834D399",
-            inputBg = "#33071610", inputStroke = "#3334D399",
+            card = "#24FFFFFF", cardStroke = "#4034D399",
+            inputBg = "#40071610", inputStroke = "#3534D399",
             titleText = "#ECFDF5", subText = "#A7F3D0", labelText = "#6EE7B7",
-            primaryBtn = "#059669", secondaryBtn = "#0D9488",
+            primaryStart = "#059669", primaryEnd = "#10B981",
+            secondaryStart = "#0D9488", secondaryEnd = "#14B8A6",
             neutralBtn = "#2634D399", neutralBtnText = "#ECFDF5",
-            dangerText = "#FCA5A5", spinnerBg = "#33071610", hintText = "#6EE7B7"
+            dangerText = "#FCA5A5", spinnerBg = "#40071610", hintText = "#6EE7B7"
         ),
         AppTheme(
             name = "Clean Light",
             bgStart = "#EEF2FF", bgEnd = "#F8FAFC",
-            card = "#CCFFFFFF", cardStroke = "#CBD5E1",
+            card = "#E6FFFFFF", cardStroke = "#CBD5E1",
             inputBg = "#F1F5F9", inputStroke = "#CBD5E1",
             titleText = "#0F172A", subText = "#475569", labelText = "#4338CA",
-            primaryBtn = "#4F46E5", secondaryBtn = "#0284C7",
+            primaryStart = "#4F46E5", primaryEnd = "#7C3AED",
+            secondaryStart = "#0284C7", secondaryEnd = "#2563EB",
             neutralBtn = "#E2E8F0", neutralBtnText = "#1E293B",
             dangerText = "#DC2626", spinnerBg = "#E2E8F0", hintText = "#64748B"
         ),
         AppTheme(
             name = "Pure Black (AMOLED)",
-            bgStart = "#000000", bgEnd = "#000000",
-            card = "#000000", cardStroke = "#222222",
+            bgStart = "#000000", bgEnd = "#0A0A0A",
+            card = "#111111", cardStroke = "#2A2A2A",
             inputBg = "#0A0A0A", inputStroke = "#333333",
             titleText = "#FFFFFF", subText = "#AAAAAA", labelText = "#BBBBBB",
-            primaryBtn = "#222222", secondaryBtn = "#1A1A1A",
-            neutralBtn = "#111111", neutralBtnText = "#FFFFFF",
+            primaryStart = "#27272A", primaryEnd = "#3F3F46",
+            secondaryStart = "#18181B", secondaryEnd = "#27272A",
+            neutralBtn = "#1A1A1A", neutralBtnText = "#FFFFFF",
             dangerText = "#FF5555", spinnerBg = "#111111", hintText = "#666666"
         )
     )
@@ -136,6 +154,7 @@ class MainActivity : AppCompatActivity() {
 
     private lateinit var scrollView: ScrollView
     private lateinit var titleText: TextView
+    private lateinit var proBadge: TextView
     private lateinit var subtitleText: TextView
     private lateinit var sitesLabel: TextView
     private lateinit var inputCard: LinearLayout
@@ -143,7 +162,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var urlInput: EditText
     private lateinit var btnPaste: Button
     private lateinit var btnClear: Button
-    private lateinit var btnTheme: Button
+    private lateinit var btnSettings: Button
     private lateinit var qualityCard: LinearLayout
     private lateinit var videoLabel: TextView
     private lateinit var audioLabel: TextView
@@ -152,8 +171,6 @@ class MainActivity : AppCompatActivity() {
     private lateinit var btnVideo: Button
     private lateinit var btnAudio: Button
     private lateinit var btnPhoto: Button
-    private lateinit var btnDownloads: Button
-    private lateinit var btnUpdate: Button
     private lateinit var btnPauseResume: Button
     private val currentProcessId = "mediagrab_download"
     private var isPaused = false
@@ -168,6 +185,15 @@ class MainActivity : AppCompatActivity() {
     private val audioQualities = arrayOf("64k (Small)", "128k (Standard)", "192k (Good)", "320k (Best)")
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+
+    private fun getPrefs() = getSharedPreferences("mediagrab_prefs", Context.MODE_PRIVATE)
+
+    private fun formatTime(ms: Int): String {
+        val totalSec = (ms / 1000).coerceAtLeast(0)
+        val min = totalSec / 60
+        val sec = totalSec % 60
+        return String.format("%02d:%02d", min, sec)
+    }
 
     // App ka 100% Private Internal Storage (Gallery aur File Manager se bilkul hidden)
     private fun getVaultFolder(subFolder: String): File {
@@ -271,6 +297,19 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun gradientBtnBg(startHex: String, endHex: String, radiusDp: Float = 16f, strokeHex: String? = "#3DFFFFFF"): GradientDrawable {
+        val density = resources.displayMetrics.density
+        return GradientDrawable(
+            GradientDrawable.Orientation.LEFT_RIGHT,
+            intArrayOf(Color.parseColor(startHex), Color.parseColor(endHex))
+        ).apply {
+            cornerRadius = radiusDp * density
+            if (strokeHex != null) {
+                setStroke((1f * density).toInt(), Color.parseColor(strokeHex))
+            }
+        }
+    }
+
     private fun gradientBg(startHex: String, endHex: String): GradientDrawable {
         return GradientDrawable(
             GradientDrawable.Orientation.TOP_BOTTOM,
@@ -280,17 +319,17 @@ class MainActivity : AppCompatActivity() {
 
     private fun applyGlassDialog(dialog: AlertDialog) {
         val t = themes[currentThemeIndex]
-        dialog.window?.setBackgroundDrawable(roundedBg(t.card, 20f, t.cardStroke, 1.2f))
+        dialog.window?.setBackgroundDrawable(roundedBg(t.card, 22f, t.cardStroke, 1.2f))
     }
 
     private fun makeSiteBadge(name: String, bgHex: String): TextView {
         return TextView(this).apply {
             text = name
-            textSize = 12f
+            textSize = 11.5f
             setTypeface(null, Typeface.BOLD)
             setTextColor(Color.WHITE)
             background = roundedBg(bgHex, 20f, "#44FFFFFF", 1f)
-            setPadding(dp(12), dp(6), dp(12), dp(6))
+            setPadding(dp(13), dp(6), dp(13), dp(6))
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
@@ -312,45 +351,71 @@ class MainActivity : AppCompatActivity() {
             setPadding(dp(20), dp(48), dp(20), dp(28))
         }
 
-        // Top Row (Title + Theme Switcher Button)
+        // Top Premium Header (Brand + PRO Badge + Settings Button)
         val topRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
+        }
+
+        val brandContainer = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         }
 
         titleText = TextView(this).apply {
             text = "MediaGrab"
             textSize = 28f
             setTypeface(null, Typeface.BOLD)
-            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            letterSpacing = -0.02f
         }
 
-        btnTheme = Button(this).apply {
-            text = "🎨 Theme"
-            isAllCaps = false
-            textSize = 13f
-            setPadding(dp(14), dp(4), dp(14), dp(4))
+        proBadge = TextView(this).apply {
+            text = "PRO"
+            textSize = 10f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(Color.WHITE)
+            setPadding(dp(7), dp(3), dp(7), dp(3))
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT,
-                dp(38)
-            )
-            setOnClickListener { showThemePickerDialog() }
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply {
+                marginStart = dp(8)
+            }
         }
 
-        topRow.addView(titleText)
-        topRow.addView(btnTheme)
+        brandContainer.addView(titleText)
+        brandContainer.addView(proBadge)
+
+        btnSettings = Button(this).apply {
+            text = "⚙️ Settings"
+            isAllCaps = false
+            textSize = 13f
+            setTypeface(null, Typeface.BOLD)
+            setPadding(dp(16), dp(4), dp(16), dp(4))
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                dp(40)
+            )
+            setOnClickListener { showSettingsDialog() }
+        }
+
+        topRow.addView(brandContainer)
+        topRow.addView(btnSettings)
 
         subtitleText = TextView(this).apply {
-            text = "100% Private In-App Vault & Player"
+            text = "All-in-One Private Downloader & HD Player"
             textSize = 13f
-            setPadding(0, dp(4), 0, dp(12))
+            setPadding(0, dp(4), 0, dp(14))
         }
 
         // Supported Sites Badges (Horizontal Scroll)
         sitesLabel = TextView(this).apply {
-            text = "Supported Platforms:"
-            textSize = 12f
-            setPadding(0, 0, 0, dp(6))
+            text = "SUPPORTED PLATFORMS"
+            textSize = 10.5f
+            setTypeface(null, Typeface.BOLD)
+            letterSpacing = 0.08f
+            setPadding(0, 0, 0, dp(8))
         }
 
         val sitesScroll = HorizontalScrollView(this).apply {
@@ -359,7 +424,7 @@ class MainActivity : AppCompatActivity() {
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
             ).apply {
-                bottomMargin = dp(16)
+                bottomMargin = dp(18)
             }
         }
 
@@ -367,52 +432,59 @@ class MainActivity : AppCompatActivity() {
             orientation = LinearLayout.HORIZONTAL
             addView(makeSiteBadge("YouTube", "#FF0000"))
             addView(makeSiteBadge("Instagram", "#E1306C"))
+            addView(makeSiteBadge("Threads", "#18181B"))
             addView(makeSiteBadge("Reddit", "#FF4500"))
-            addView(makeSiteBadge("Twitter / X", "#1DA1F2"))
+            addView(makeSiteBadge("Twitter / X", "#0EA5E9"))
             addView(makeSiteBadge("Facebook", "#1877F2"))
             addView(makeSiteBadge("Pinterest", "#E60023"))
-            addView(makeSiteBadge("+1000 Sites", "#6C5CE7"))
+            addView(makeSiteBadge("+1000 Sites", "#7C3AED"))
         }
         sitesScroll.addView(sitesRow)
 
         // Input Card
         inputCard = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(16), dp(16), dp(16), dp(16))
+            setPadding(dp(18), dp(18), dp(18), dp(18))
+            elevation = dp(6).toFloat()
         }
 
         linkLabel = TextView(this).apply {
-            text = "Media Link"
-            textSize = 13f
+            text = "MEDIA LINK"
+            textSize = 11f
             setTypeface(null, Typeface.BOLD)
-            setPadding(0, 0, 0, dp(8))
+            letterSpacing = 0.06f
+            setPadding(0, 0, 0, dp(10))
         }
 
         urlInput = EditText(this).apply {
-            hint = "YouTube, Insta, Reddit, X, Photo link paste karein"
+            hint = "YouTube, Insta, Threads, Reddit, X link paste karein"
             textSize = 14f
-            setPadding(dp(14), dp(12), dp(14), dp(12))
+            setPadding(dp(14), dp(14), dp(14), dp(14))
             maxLines = 3
         }
 
         val actionRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            setPadding(0, dp(10), 0, 0)
+            setPadding(0, dp(12), 0, 0)
         }
 
         btnPaste = Button(this).apply {
-            text = "Paste"
+            text = "📋 Paste"
             isAllCaps = false
-            layoutParams = LinearLayout.LayoutParams(0, dp(40), 1f).apply {
+            textSize = 13f
+            setTypeface(null, Typeface.BOLD)
+            layoutParams = LinearLayout.LayoutParams(0, dp(42), 1f).apply {
                 marginEnd = dp(8)
             }
             setOnClickListener { pasteFromClipboard() }
         }
 
         btnClear = Button(this).apply {
-            text = "Clear"
+            text = "🗑 Clear"
             isAllCaps = false
-            layoutParams = LinearLayout.LayoutParams(0, dp(40), 1f).apply {
+            textSize = 13f
+            setTypeface(null, Typeface.BOLD)
+            layoutParams = LinearLayout.LayoutParams(0, dp(42), 1f).apply {
                 marginStart = dp(8)
             }
             setOnClickListener { urlInput.text.clear() }
@@ -427,7 +499,8 @@ class MainActivity : AppCompatActivity() {
         // Quality Card
         qualityCard = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(16), dp(16), dp(16), dp(16))
+            setPadding(dp(18), dp(18), dp(18), dp(18))
+            elevation = dp(6).toFloat()
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
@@ -437,14 +510,15 @@ class MainActivity : AppCompatActivity() {
         }
 
         videoLabel = TextView(this).apply {
-            text = "Video Quality (MP4)"
-            textSize = 13f
+            text = "VIDEO QUALITY (MP4)"
+            textSize = 11f
             setTypeface(null, Typeface.BOLD)
-            setPadding(0, 0, 0, dp(6))
+            letterSpacing = 0.06f
+            setPadding(0, 0, 0, dp(8))
         }
 
         videoQualitySpinner = Spinner(this).apply {
-            setPadding(dp(8), dp(4), dp(8), dp(4))
+            setPadding(dp(10), dp(6), dp(10), dp(6))
             adapter = ArrayAdapter(
                 this@MainActivity,
                 android.R.layout.simple_spinner_dropdown_item,
@@ -454,14 +528,15 @@ class MainActivity : AppCompatActivity() {
         }
 
         audioLabel = TextView(this).apply {
-            text = "Audio Quality (MP3)"
-            textSize = 13f
+            text = "AUDIO QUALITY (MP3)"
+            textSize = 11f
             setTypeface(null, Typeface.BOLD)
-            setPadding(0, dp(14), 0, dp(6))
+            letterSpacing = 0.06f
+            setPadding(0, dp(16), 0, dp(8))
         }
 
         audioQualitySpinner = Spinner(this).apply {
-            setPadding(dp(8), dp(4), dp(8), dp(4))
+            setPadding(dp(10), dp(6), dp(10), dp(6))
             adapter = ArrayAdapter(
                 this@MainActivity,
                 android.R.layout.simple_spinner_dropdown_item,
@@ -475,31 +550,33 @@ class MainActivity : AppCompatActivity() {
         qualityCard.addView(audioLabel)
         qualityCard.addView(audioQualitySpinner)
 
-        // Download Buttons
+        // Premium Action Buttons
         btnVideo = Button(this).apply {
-            text = "Download Video (MP4)"
+            text = "⬇ Download Video (MP4)"
             isAllCaps = false
-            textSize = 15f
+            textSize = 15.5f
             setTypeface(null, Typeface.BOLD)
             setTextColor(Color.WHITE)
+            elevation = dp(6).toFloat()
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
-                dp(52)
+                dp(54)
             ).apply {
-                topMargin = dp(18)
+                topMargin = dp(20)
             }
             setOnClickListener { startDownload(isAudio = false) }
         }
 
         btnAudio = Button(this).apply {
-            text = "Download Audio (MP3)"
+            text = "🎵 Download Audio (MP3)"
             isAllCaps = false
-            textSize = 15f
+            textSize = 15.5f
             setTypeface(null, Typeface.BOLD)
             setTextColor(Color.WHITE)
+            elevation = dp(6).toFloat()
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
-                dp(52)
+                dp(54)
             ).apply {
                 topMargin = dp(12)
             }
@@ -511,6 +588,7 @@ class MainActivity : AppCompatActivity() {
             isAllCaps = false
             textSize = 15f
             setTypeface(null, Typeface.BOLD)
+            elevation = dp(4).toFloat()
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 dp(50)
@@ -518,20 +596,6 @@ class MainActivity : AppCompatActivity() {
                 topMargin = dp(12)
             }
             setOnClickListener { startCommunityPostDownload() }
-        }
-
-        btnDownloads = Button(this).apply {
-            text = "🔒 My Private Vault (Videos | MP3 | Photos)"
-            isAllCaps = false
-            textSize = 14f
-            setTypeface(null, Typeface.BOLD)
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                dp(48)
-            ).apply {
-                topMargin = dp(12)
-            }
-            setOnClickListener { showVaultFolderPicker() }
         }
 
         btnPauseResume = Button(this).apply {
@@ -544,7 +608,7 @@ class MainActivity : AppCompatActivity() {
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 dp(46)
             ).apply {
-                topMargin = dp(10)
+                topMargin = dp(12)
             }
             setOnClickListener {
                 if (!isPaused) {
@@ -560,23 +624,11 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        btnUpdate = Button(this).apply {
-            text = "Update Engine (yt-dlp)"
-            isAllCaps = false
-            textSize = 14f
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                dp(46)
-            ).apply {
-                topMargin = dp(12)
-            }
-            setOnClickListener { updateYtDlp() }
-        }
-
         // Status Card
         statusCard = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(16), dp(14), dp(16), dp(14))
+            setPadding(dp(18), dp(16), dp(18), dp(16))
+            elevation = dp(4).toFloat()
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
@@ -590,7 +642,7 @@ class MainActivity : AppCompatActivity() {
             progress = 0
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
-                dp(12)
+                dp(10)
             )
         }
 
@@ -614,26 +666,24 @@ class MainActivity : AppCompatActivity() {
         root.addView(btnVideo)
         root.addView(btnAudio)
         root.addView(btnPhoto)
-        root.addView(btnDownloads)
         root.addView(btnPauseResume)
-        root.addView(btnUpdate)
         root.addView(statusCard)
 
         val devCredit = TextView(this).apply {
-            text = "Developed by Nitin Teotia"
-            textSize = 12f
+            text = "Crafted by Nitin Teotia • MediaGrab PRO"
+            textSize = 11.5f
             setTypeface(null, Typeface.BOLD)
+            letterSpacing = 0.04f
             gravity = Gravity.CENTER
             setTextColor(Color.parseColor("#94A3B8"))
-            setPadding(0, dp(16), 0, dp(12))
+            setPadding(0, dp(20), 0, dp(14))
         }
         root.addView(devCredit)
 
         scrollView.addView(root)
         setContentView(scrollView)
 
-        val prefs = getSharedPreferences("mediagrab_prefs", Context.MODE_PRIVATE)
-        val savedIndex = prefs.getInt("theme_index", 0).coerceIn(0, themes.lastIndex)
+        val savedIndex = getPrefs().getInt("theme_index", 0).coerceIn(0, themes.lastIndex)
         applyTheme(savedIndex)
 
         thread {
@@ -641,7 +691,7 @@ class MainActivity : AppCompatActivity() {
                 YoutubeDL.getInstance().init(this)
                 FFmpeg.getInstance().init(this)
                 runOnUiThread {
-                    statusText.text = "Ready! Sab files app ke andar private folders mein save hongi."
+                    statusText.text = "Ready! Private Vault dekhne ke liye upar ⚙️ Settings mein jayein."
                 }
             } catch (e: Exception) {
                 runOnUiThread { statusText.text = "Init error: ${e.message}" }
@@ -651,7 +701,112 @@ class MainActivity : AppCompatActivity() {
         handleShareIntent(intent)
     }
 
-    // 3 alag-alag folder dikhane wala Private Vault picker
+    // Main Settings Menu (Theme, Private Vault, PIN Lock, Update Engine)
+    private fun showSettingsDialog() {
+        val currentPin = getPrefs().getString("vault_pin", "") ?: ""
+        val pinStatus = if (currentPin.isEmpty()) "Off" else "On"
+        val options = arrayOf(
+            "🔒 My Private Vault (Videos | MP3 | Photos)",
+            "🎨 Theme (${themes[currentThemeIndex].name})",
+            "🔐 Vault PIN Lock ($pinStatus)",
+            "🔄 Update Engine (yt-dlp)"
+        )
+
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("⚙️ Settings")
+            .setItems(options) { _, which ->
+                when (which) {
+                    0 -> openVaultWithPinCheck()
+                    1 -> showThemePickerDialog()
+                    2 -> showPinSettingsDialog()
+                    else -> updateYtDlp()
+                }
+            }
+            .setNegativeButton("Close", null)
+            .create()
+        dialog.show()
+        applyGlassDialog(dialog)
+    }
+
+    private fun openVaultWithPinCheck() {
+        val savedPin = getPrefs().getString("vault_pin", "") ?: ""
+        if (savedPin.isEmpty()) {
+            showVaultFolderPicker()
+            return
+        }
+
+        val input = EditText(this).apply {
+            hint = "4-digit PIN daalein"
+            inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD
+            filters = arrayOf(InputFilter.LengthFilter(4))
+            gravity = Gravity.CENTER
+            textSize = 22f
+            setPadding(dp(16), dp(14), dp(16), dp(14))
+        }
+
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("🔐 Enter Vault PIN")
+            .setView(input)
+            .setPositiveButton("Unlock") { _, _ ->
+                if (input.text.toString() == savedPin) {
+                    showVaultFolderPicker()
+                } else {
+                    Toast.makeText(this, "Galat PIN! Phir se try karein.", Toast.LENGTH_SHORT).show()
+                }
+            }
+            .setNegativeButton("Cancel", null)
+            .create()
+        dialog.show()
+        applyGlassDialog(dialog)
+    }
+
+    private fun showPinSettingsDialog() {
+        val savedPin = getPrefs().getString("vault_pin", "") ?: ""
+        val options = if (savedPin.isEmpty()) {
+            arrayOf("Set 4-Digit PIN Lock")
+        } else {
+            arrayOf("Change PIN", "Turn Off PIN Lock")
+        }
+
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("🔐 Vault PIN Lock")
+            .setItems(options) { _, which ->
+                if (savedPin.isEmpty() || which == 0) {
+                    val input = EditText(this).apply {
+                        hint = "Naya 4-digit PIN"
+                        inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD
+                        filters = arrayOf(InputFilter.LengthFilter(4))
+                        gravity = Gravity.CENTER
+                        textSize = 22f
+                        setPadding(dp(16), dp(14), dp(16), dp(14))
+                    }
+                    val pinDialog = AlertDialog.Builder(this)
+                        .setTitle("Set 4-Digit PIN")
+                        .setView(input)
+                        .setPositiveButton("Save") { _, _ ->
+                            val newPin = input.text.toString()
+                            if (newPin.length == 4) {
+                                getPrefs().edit().putString("vault_pin", newPin).apply()
+                                Toast.makeText(this, "PIN Lock chalu ho gaya!", Toast.LENGTH_SHORT).show()
+                            } else {
+                                Toast.makeText(this, "PIN 4 digits ka hona chahiye.", Toast.LENGTH_SHORT).show()
+                            }
+                        }
+                        .setNegativeButton("Cancel", null)
+                        .create()
+                    pinDialog.show()
+                    applyGlassDialog(pinDialog)
+                } else {
+                    getPrefs().edit().remove("vault_pin").apply()
+                    Toast.makeText(this, "PIN Lock band ho gaya.", Toast.LENGTH_SHORT).show()
+                }
+            }
+            .setNegativeButton("Back") { _, _ -> showSettingsDialog() }
+            .create()
+        dialog.show()
+        applyGlassDialog(dialog)
+    }
+
     private fun showVaultFolderPicker() {
         val videoCount = getVaultFolder("Videos").listFiles()?.count { it.isFile } ?: 0
         val audioCount = getVaultFolder("MP3").listFiles()?.count { it.isFile } ?: 0
@@ -684,7 +839,7 @@ class MainActivity : AppCompatActivity() {
         if (files.isEmpty()) {
             val dialog = AlertDialog.Builder(this)
                 .setTitle(title)
-                .setMessage("Is folder mein abhi koi file nahi hai.\nSab downloads sirf is app ke andar hi rahenge.")
+                .setMessage("Is folder mein abhi koi file nahi hai.")
                 .setPositiveButton("Back") { _, _ -> showVaultFolderPicker() }
                 .setNegativeButton("Close", null)
                 .create()
@@ -710,114 +865,442 @@ class MainActivity : AppCompatActivity() {
         val ext = file.extension.lowercase()
         when {
             subFolder == "Photos" || ext in listOf("jpg", "jpeg", "png", "webp") ->
-                showInAppImageViewer(file, subFolder, title)
+                showFullScreenImageViewer(file, subFolder, title)
             else ->
-                showInAppMediaPlayer(file, subFolder, title)
+                showFullScreenMediaPlayer(file, subFolder, title)
         }
     }
 
-    private fun showInAppImageViewer(file: File, subFolder: String, title: String) {
+    private fun showFullScreenImageViewer(file: File, subFolder: String, title: String) {
+        val t = themes[currentThemeIndex]
         val bitmap = BitmapFactory.decodeFile(file.absolutePath)
         if (bitmap == null) {
             Toast.makeText(this, "Photo load nahi ho saki.", Toast.LENGTH_SHORT).show()
             return
         }
 
-        val container = LinearLayout(this).apply {
+        val dialog = Dialog(this, android.R.style.Theme_Black_NoTitleBar_Fullscreen)
+        val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(12), dp(12), dp(12), dp(12))
-            gravity = Gravity.CENTER
+            setBackgroundColor(Color.BLACK)
+            layoutParams = ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            )
+        }
+
+        val topBar = TextView(this).apply {
+            text = file.name
+            textSize = 15f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(Color.WHITE)
+            setPadding(dp(16), dp(36), dp(16), dp(10))
+            maxLines = 1
         }
 
         val imageView = ImageView(this).apply {
             setImageBitmap(bitmap)
-            adjustViewBounds = true
             scaleType = ImageView.ScaleType.FIT_CENTER
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
-                dp(420)
+                0,
+                1f
             )
         }
-        container.addView(imageView)
 
-        val dialog = AlertDialog.Builder(this)
-            .setTitle(file.name)
-            .setView(container)
-            .setPositiveButton("Save to Gallery") { _, _ ->
-                exportToPublicStorage(file, subFolder)
-            }
-            .setNeutralButton("Back") { _, _ -> showFolderFilesDialog(subFolder, title) }
-            .setNegativeButton("Delete") { _, _ ->
-                if (file.delete()) {
-                    Toast.makeText(this, "Photo delete ho gayi!", Toast.LENGTH_SHORT).show()
-                }
-                showFolderFilesDialog(subFolder, title)
-            }
-            .create()
-        dialog.show()
-        applyGlassDialog(dialog)
-    }
-
-    private fun showInAppMediaPlayer(file: File, subFolder: String, title: String) {
-        val container = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(10), dp(10), dp(10), dp(10))
+        val bottomRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(dp(12), dp(12), dp(12), dp(24))
             gravity = Gravity.CENTER
         }
 
-        val isAudio = subFolder == "MP3" || file.extension.lowercase() in listOf("mp3", "m4a", "wav")
-        if (isAudio) {
-            val audioBadge = TextView(this).apply {
-                text = "🎵 Now Playing Audio"
-                textSize = 15f
-                setTypeface(null, Typeface.BOLD)
-                setTextColor(Color.WHITE)
-                gravity = Gravity.CENTER
-                setPadding(0, dp(10), 0, dp(10))
+        val btnBack = Button(this).apply {
+            text = "Back"
+            isAllCaps = false
+            setTextColor(Color.WHITE)
+            background = roundedBg("#2EFFFFFF", 14f, "#44FFFFFF", 1f)
+            layoutParams = LinearLayout.LayoutParams(0, dp(46), 1f).apply { marginEnd = dp(6) }
+            setOnClickListener {
+                dialog.dismiss()
+                showFolderFilesDialog(subFolder, title)
             }
-            container.addView(audioBadge)
+        }
+        val btnSave = Button(this).apply {
+            text = "Save to Gallery"
+            isAllCaps = false
+            setTextColor(Color.WHITE)
+            background = gradientBtnBg(t.primaryStart, t.primaryEnd, 14f)
+            layoutParams = LinearLayout.LayoutParams(0, dp(46), 1.3f).apply {
+                marginStart = dp(4)
+                marginEnd = dp(4)
+            }
+            setOnClickListener { exportToPublicStorage(file, subFolder) }
+        }
+        val btnDel = Button(this).apply {
+            text = "Delete"
+            isAllCaps = false
+            setTextColor(Color.parseColor("#FCA5A5"))
+            background = roundedBg("#2EFFFFFF", 14f, "#44FCA5A5", 1f)
+            layoutParams = LinearLayout.LayoutParams(0, dp(46), 1f).apply { marginStart = dp(6) }
+            setOnClickListener {
+                if (file.delete()) Toast.makeText(this@MainActivity, "Photo delete ho gayi!", Toast.LENGTH_SHORT).show()
+                dialog.dismiss()
+                showFolderFilesDialog(subFolder, title)
+            }
         }
 
-        val videoView = VideoView(this).apply {
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                if (isAudio) dp(120) else dp(320)
+        bottomRow.addView(btnBack)
+        bottomRow.addView(btnSave)
+        bottomRow.addView(btnDel)
+
+        root.addView(topBar)
+        root.addView(imageView)
+        root.addView(bottomRow)
+
+        dialog.setContentView(root)
+        dialog.show()
+    }
+
+    // Custom Pro Video & Audio Player (Play/Pause, -10s/+10s, Volume +/-, SeekBar, Landscape)
+    private fun showFullScreenMediaPlayer(file: File, subFolder: String, title: String) {
+        val t = themes[currentThemeIndex]
+        val isAudio = subFolder == "MP3" || file.extension.lowercase() in listOf("mp3", "m4a", "wav")
+        val dialog = Dialog(this, android.R.style.Theme_Black_NoTitleBar_Fullscreen)
+        val audioManager = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        val maxVol = audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+        val handler = Handler(Looper.getMainLooper())
+        var isLandscape = false
+        var isUserSeeking = false
+        var isPlayerActive = true
+
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(Color.BLACK)
+            layoutParams = ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
             )
         }
 
-        val mediaController = MediaController(this)
-        mediaController.setAnchorView(videoView)
-        videoView.setMediaController(mediaController)
+        val topBar = TextView(this).apply {
+            text = file.name
+            textSize = 15f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(Color.WHITE)
+            setPadding(dp(16), dp(22), dp(16), dp(6))
+            maxLines = 1
+        }
+
+        val mediaContainer = FrameLayout(this).apply {
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                0,
+                1f
+            )
+        }
+
+        if (isAudio) {
+            val audioBadge = TextView(this).apply {
+                text = "🎵 Now Playing\n${file.name}"
+                textSize = 18f
+                setTypeface(null, Typeface.BOLD)
+                setTextColor(Color.WHITE)
+                gravity = Gravity.CENTER
+                layoutParams = FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.MATCH_PARENT,
+                    FrameLayout.LayoutParams.WRAP_CONTENT,
+                    Gravity.CENTER
+                )
+            }
+            mediaContainer.addView(audioBadge)
+        }
+
+        val videoView = VideoView(this).apply {
+            layoutParams = FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                if (isAudio) dp(1) else FrameLayout.LayoutParams.MATCH_PARENT,
+                Gravity.CENTER
+            )
+        }
         videoView.setVideoURI(Uri.fromFile(file))
+        mediaContainer.addView(videoView)
 
-        container.addView(videoView)
+        // Control Panel (SeekBar + Time)
+        val controlsPanel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = roundedBg("#DD0B0F1A", 20f, "#33FFFFFF", 1f)
+            setPadding(dp(12), dp(10), dp(12), dp(14))
+        }
 
-        val dialog = AlertDialog.Builder(this)
-            .setTitle(file.name)
-            .setView(container)
-            .setPositiveButton("Save to Gallery") { _, _ ->
-                exportToPublicStorage(file, subFolder)
+        val seekRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+
+        val timeCurrent = TextView(this).apply {
+            text = "00:00"
+            textSize = 12f
+            setTextColor(Color.WHITE)
+            setPadding(0, 0, dp(8), 0)
+        }
+
+        val seekBar = SeekBar(this).apply {
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        }
+
+        val timeTotal = TextView(this).apply {
+            text = "00:00"
+            textSize = 12f
+            setTextColor(Color.WHITE)
+            setPadding(dp(8), 0, 0, 0)
+        }
+
+        seekRow.addView(timeCurrent)
+        seekRow.addView(seekBar)
+        seekRow.addView(timeTotal)
+
+        // Playback & Volume Controls Row
+        val playerBtnRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            setPadding(0, dp(8), 0, dp(6))
+        }
+
+        val btnVolDown = Button(this).apply {
+            text = "🔉-"
+            isAllCaps = false
+            textSize = 13f
+            setTextColor(Color.WHITE)
+            background = roundedBg("#2EFFFFFF", 12f, "#3DFFFFFF", 1f)
+            layoutParams = LinearLayout.LayoutParams(0, dp(42), 1f).apply { marginEnd = dp(3) }
+            setOnClickListener {
+                audioManager.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_LOWER, 0)
+                val cur = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC)
+                val pct = if (maxVol > 0) (cur * 100) / maxVol else 0
+                Toast.makeText(this@MainActivity, "Volume: $pct%", Toast.LENGTH_SHORT).show()
             }
-            .setNeutralButton("Back") { d, _ ->
-                videoView.stopPlayback()
-                d.dismiss()
-                showFolderFilesDialog(subFolder, title)
+        }
+
+        val btnRewind = Button(this).apply {
+            text = "⏪10s"
+            isAllCaps = false
+            textSize = 12f
+            setTextColor(Color.WHITE)
+            background = roundedBg("#2EFFFFFF", 12f, "#3DFFFFFF", 1f)
+            layoutParams = LinearLayout.LayoutParams(0, dp(42), 1f).apply {
+                marginStart = dp(2)
+                marginEnd = dp(2)
             }
-            .setNegativeButton("Delete") { _, _ ->
-                videoView.stopPlayback()
-                if (file.delete()) {
-                    Toast.makeText(this, "File delete ho gayi!", Toast.LENGTH_SHORT).show()
+            setOnClickListener {
+                val target = (videoView.currentPosition - 10000).coerceAtLeast(0)
+                videoView.seekTo(target)
+            }
+        }
+
+        val btnPlayPause = Button(this).apply {
+            text = "⏸ Pause"
+            isAllCaps = false
+            textSize = 13f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(Color.WHITE)
+            background = gradientBtnBg(t.primaryStart, t.primaryEnd, 14f)
+            layoutParams = LinearLayout.LayoutParams(0, dp(44), 1.35f).apply {
+                marginStart = dp(3)
+                marginEnd = dp(3)
+            }
+            setOnClickListener {
+                if (videoView.isPlaying) {
+                    videoView.pause()
+                    text = "▶️ Play"
+                } else {
+                    videoView.start()
+                    text = "⏸ Pause"
                 }
+            }
+        }
+
+        val btnForward = Button(this).apply {
+            text = "10s⏩"
+            isAllCaps = false
+            textSize = 12f
+            setTextColor(Color.WHITE)
+            background = roundedBg("#2EFFFFFF", 12f, "#3DFFFFFF", 1f)
+            layoutParams = LinearLayout.LayoutParams(0, dp(42), 1f).apply {
+                marginStart = dp(2)
+                marginEnd = dp(2)
+            }
+            setOnClickListener {
+                val dur = videoView.duration
+                val target = (videoView.currentPosition + 10000).coerceAtMost(dur.coerceAtLeast(0))
+                videoView.seekTo(target)
+            }
+        }
+
+        val btnVolUp = Button(this).apply {
+            text = "🔊+"
+            isAllCaps = false
+            textSize = 13f
+            setTextColor(Color.WHITE)
+            background = roundedBg("#2EFFFFFF", 12f, "#3DFFFFFF", 1f)
+            layoutParams = LinearLayout.LayoutParams(0, dp(42), 1f).apply { marginStart = dp(3) }
+            setOnClickListener {
+                audioManager.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_RAISE, 0)
+                val cur = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC)
+                val pct = if (maxVol > 0) (cur * 100) / maxVol else 0
+                Toast.makeText(this@MainActivity, "Volume: $pct%", Toast.LENGTH_SHORT).show()
+            }
+        }
+
+        playerBtnRow.addView(btnVolDown)
+        playerBtnRow.addView(btnRewind)
+        playerBtnRow.addView(btnPlayPause)
+        playerBtnRow.addView(btnForward)
+        playerBtnRow.addView(btnVolUp)
+
+        // Bottom Action Row (Back, Landscape, Save, Delete)
+        val bottomRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(0, dp(4), 0, 0)
+            gravity = Gravity.CENTER
+        }
+
+        val btnBack = Button(this).apply {
+            text = "Back"
+            isAllCaps = false
+            textSize = 12f
+            setTextColor(Color.WHITE)
+            background = roundedBg("#24FFFFFF", 12f, "#33FFFFFF", 1f)
+            layoutParams = LinearLayout.LayoutParams(0, dp(40), 0.9f).apply { marginEnd = dp(3) }
+            setOnClickListener {
+                isPlayerActive = false
+                videoView.stopPlayback()
+                requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+                dialog.dismiss()
                 showFolderFilesDialog(subFolder, title)
             }
-            .setOnDismissListener {
-                videoView.stopPlayback()
-            }
-            .create()
+        }
 
+        val btnRotate = Button(this).apply {
+            text = "↻ Landscape"
+            isAllCaps = false
+            textSize = 12f
+            setTextColor(Color.WHITE)
+            background = roundedBg("#24FFFFFF", 12f, "#33FFFFFF", 1f)
+            layoutParams = LinearLayout.LayoutParams(0, dp(40), 1.25f).apply {
+                marginStart = dp(2)
+                marginEnd = dp(2)
+            }
+            setOnClickListener {
+                isLandscape = !isLandscape
+                requestedOrientation = if (isLandscape) {
+                    text = "↻ Portrait"
+                    ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                } else {
+                    text = "↻ Landscape"
+                    ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+                }
+            }
+        }
+
+        val btnSave = Button(this).apply {
+            text = "Save"
+            isAllCaps = false
+            textSize = 12f
+            setTextColor(Color.WHITE)
+            background = roundedBg("#24FFFFFF", 12f, "#33FFFFFF", 1f)
+            layoutParams = LinearLayout.LayoutParams(0, dp(40), 0.9f).apply {
+                marginStart = dp(2)
+                marginEnd = dp(2)
+            }
+            setOnClickListener { exportToPublicStorage(file, subFolder) }
+        }
+
+        val btnDel = Button(this).apply {
+            text = "Delete"
+            isAllCaps = false
+            textSize = 12f
+            setTextColor(Color.parseColor("#FCA5A5"))
+            background = roundedBg("#24FFFFFF", 12f, "#44FCA5A5", 1f)
+            layoutParams = LinearLayout.LayoutParams(0, dp(40), 0.9f).apply { marginStart = dp(3) }
+            setOnClickListener {
+                isPlayerActive = false
+                videoView.stopPlayback()
+                requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+                if (file.delete()) Toast.makeText(this@MainActivity, "File delete ho gayi!", Toast.LENGTH_SHORT).show()
+                dialog.dismiss()
+                showFolderFilesDialog(subFolder, title)
+            }
+        }
+
+        bottomRow.addView(btnBack)
+        if (!isAudio) bottomRow.addView(btnRotate)
+        bottomRow.addView(btnSave)
+        bottomRow.addView(btnDel)
+
+        controlsPanel.addView(seekRow)
+        controlsPanel.addView(playerBtnRow)
+        controlsPanel.addView(bottomRow)
+
+        root.addView(topBar)
+        root.addView(mediaContainer)
+        root.addView(controlsPanel)
+
+        val updateProgress = object : Runnable {
+            override fun run() {
+                if (!isPlayerActive) return
+                if (!isUserSeeking && videoView.duration > 0) {
+                    seekBar.max = videoView.duration
+                    seekBar.progress = videoView.currentPosition
+                    timeCurrent.text = formatTime(videoView.currentPosition)
+                    timeTotal.text = formatTime(videoView.duration)
+                }
+                handler.postDelayed(this, 500)
+            }
+        }
+
+        videoView.setOnPreparedListener { mp ->
+            seekBar.max = mp.duration
+            timeTotal.text = formatTime(mp.duration)
+            videoView.start()
+            btnPlayPause.text = "⏸ Pause"
+            handler.post(updateProgress)
+        }
+
+        videoView.setOnCompletionListener {
+            btnPlayPause.text = "▶️ Play"
+        }
+
+        videoView.setOnClickListener {
+            if (videoView.isPlaying) {
+                videoView.pause()
+                btnPlayPause.text = "▶️ Play"
+            } else {
+                videoView.start()
+                btnPlayPause.text = "⏸ Pause"
+            }
+        }
+
+        seekBar.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(sb: SeekBar?, progress: Int, fromUser: Boolean) {
+                if (fromUser) timeCurrent.text = formatTime(progress)
+            }
+            override fun onStartTrackingTouch(sb: SeekBar?) {
+                isUserSeeking = true
+            }
+            override fun onStopTrackingTouch(sb: SeekBar?) {
+                sb?.let { videoView.seekTo(it.progress) }
+                isUserSeeking = false
+            }
+        })
+
+        dialog.setContentView(root)
+        dialog.setOnDismissListener {
+            isPlayerActive = false
+            handler.removeCallbacks(updateProgress)
+            videoView.stopPlayback()
+            requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+        }
         dialog.show()
-        applyGlassDialog(dialog)
-        videoView.start()
     }
 
     private fun applyTheme(index: Int) {
@@ -825,42 +1308,38 @@ class MainActivity : AppCompatActivity() {
         val t = themes[index]
         scrollView.background = gradientBg(t.bgStart, t.bgEnd)
         titleText.setTextColor(Color.parseColor(t.titleText))
+        proBadge.background = gradientBtnBg(t.primaryStart, t.primaryEnd, 8f, "#44FFFFFF")
         subtitleText.setTextColor(Color.parseColor(t.subText))
         sitesLabel.setTextColor(Color.parseColor(t.labelText))
 
-        btnTheme.background = roundedBg(t.neutralBtn, 12f, t.cardStroke, 1f)
-        btnTheme.setTextColor(Color.parseColor(t.neutralBtnText))
+        btnSettings.background = roundedBg(t.neutralBtn, 14f, t.cardStroke, 1f)
+        btnSettings.setTextColor(Color.parseColor(t.neutralBtnText))
 
-        inputCard.background = roundedBg(t.card, 18f, t.cardStroke, 1f)
+        inputCard.background = roundedBg(t.card, 22f, t.cardStroke, 1.1f)
         linkLabel.setTextColor(Color.parseColor(t.labelText))
-        urlInput.background = roundedBg(t.inputBg, 12f, t.inputStroke, 1f)
+        urlInput.background = roundedBg(t.inputBg, 14f, t.inputStroke, 1f)
         urlInput.setTextColor(Color.parseColor(t.titleText))
         urlInput.setHintTextColor(Color.parseColor(t.hintText))
 
-        btnPaste.background = roundedBg(t.neutralBtn, 10f, t.cardStroke, 1f)
+        btnPaste.background = roundedBg(t.neutralBtn, 12f, t.cardStroke, 1f)
         btnPaste.setTextColor(Color.parseColor(t.neutralBtnText))
-        btnClear.background = roundedBg(t.neutralBtn, 10f, t.cardStroke, 1f)
+        btnClear.background = roundedBg(t.neutralBtn, 12f, t.cardStroke, 1f)
         btnClear.setTextColor(Color.parseColor(t.dangerText))
 
-        qualityCard.background = roundedBg(t.card, 18f, t.cardStroke, 1f)
+        qualityCard.background = roundedBg(t.card, 22f, t.cardStroke, 1.1f)
         videoLabel.setTextColor(Color.parseColor(t.labelText))
         audioLabel.setTextColor(Color.parseColor(t.labelText))
-        videoQualitySpinner.background = roundedBg(t.spinnerBg, 10f, t.inputStroke, 1f)
-        audioQualitySpinner.background = roundedBg(t.spinnerBg, 10f, t.inputStroke, 1f)
+        videoQualitySpinner.background = roundedBg(t.spinnerBg, 14f, t.inputStroke, 1f)
+        audioQualitySpinner.background = roundedBg(t.spinnerBg, 14f, t.inputStroke, 1f)
 
-        btnVideo.background = roundedBg(t.primaryBtn, 14f, "#33FFFFFF", 1f)
-        btnAudio.background = roundedBg(t.secondaryBtn, 14f, "#33FFFFFF", 1f)
-        btnPhoto.background = roundedBg(t.neutralBtn, 14f, t.cardStroke, 1f)
+        btnVideo.background = gradientBtnBg(t.primaryStart, t.primaryEnd, 16f)
+        btnAudio.background = gradientBtnBg(t.secondaryStart, t.secondaryEnd, 16f)
+        btnPhoto.background = roundedBg(t.neutralBtn, 16f, t.cardStroke, 1.1f)
         btnPhoto.setTextColor(Color.parseColor(t.neutralBtnText))
-        btnDownloads.background = roundedBg(t.neutralBtn, 14f, t.cardStroke, 1f)
-        btnDownloads.setTextColor(Color.parseColor(t.neutralBtnText))
         btnPauseResume.background = roundedBg(t.neutralBtn, 14f, t.cardStroke, 1f)
         btnPauseResume.setTextColor(Color.parseColor(t.neutralBtnText))
 
-        btnUpdate.background = roundedBg(t.neutralBtn, 14f, t.cardStroke, 1f)
-        btnUpdate.setTextColor(Color.parseColor(t.neutralBtnText))
-
-        statusCard.background = roundedBg(t.card, 16f, t.cardStroke, 1f)
+        statusCard.background = roundedBg(t.card, 18f, t.cardStroke, 1f)
         statusText.setTextColor(Color.parseColor(t.titleText))
     }
 
@@ -869,10 +1348,7 @@ class MainActivity : AppCompatActivity() {
         val dialog = AlertDialog.Builder(this)
             .setTitle("Theme Color chunein")
             .setItems(names) { _, which ->
-                getSharedPreferences("mediagrab_prefs", Context.MODE_PRIVATE)
-                    .edit()
-                    .putInt("theme_index", which)
-                    .apply()
+                getPrefs().edit().putInt("theme_index", which).apply()
                 applyTheme(which)
                 Toast.makeText(this, "Theme: ${themes[which].name}", Toast.LENGTH_SHORT).show()
             }
@@ -1037,7 +1513,7 @@ class MainActivity : AppCompatActivity() {
 
                 runOnUiThread {
                     progressBar.progress = 100
-                    statusText.text = "Done! 'My Private Vault -> Photos' mein dekhein."
+                    statusText.text = "Done! Settings -> My Private Vault -> Photos mein dekhein."
                     Toast.makeText(this, "Photo Private Vault mein save ho gayi!", Toast.LENGTH_LONG).show()
                 }
             } catch (e: Exception) {
@@ -1114,7 +1590,7 @@ class MainActivity : AppCompatActivity() {
                 runOnUiThread {
                     progressBar.progress = 100
                     val folderName = if (isAudio) "MP3 / Audio" else "Videos"
-                    statusText.text = "Done! 'My Private Vault -> $folderName' mein play karein."
+                    statusText.text = "Done! Settings -> My Private Vault -> $folderName mein play karein."
                     Toast.makeText(this, "Private Vault mein Save Complete!", Toast.LENGTH_LONG).show()
                 }
             } catch (e: Exception) {
