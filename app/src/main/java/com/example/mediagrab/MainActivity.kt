@@ -686,7 +686,6 @@ class MainActivity : AppCompatActivity() {
             try {
                 val request = YoutubeDLRequest(url)
                 request.addOption("-o", "${downloadDir.absolutePath}/%(title)s.%(ext)s")
-                request.addOption("--extractor-args", "youtube:player_client=tv,web_safari,mweb")
 
                 if (isAudio) {
                     val bitrate = when (selectedQuality) {
