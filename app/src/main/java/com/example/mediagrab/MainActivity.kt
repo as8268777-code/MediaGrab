@@ -111,7 +111,18 @@ class MainActivity : AppCompatActivity() {
             primaryBtn = "#4F46E5", secondaryBtn = "#0284C7",
             neutralBtn = "#E2E8F0", neutralBtnText = "#1E293B",
             dangerText = "#DC2626", spinnerBg = "#E2E8F0", hintText = "#64748B"
+        ),
+                AppTheme(
+            name = "Pure Black (AMOLED)",
+            bgStart = "#000000", bgEnd = "#000000",
+            card = "#000000", cardStroke = "#222222",
+            inputBg = "#0A0A0A", inputStroke = "#333333",
+            titleText = "#FFFFFF", subText = "#AAAAAA", labelText = "#BBBBBB",
+            primaryBtn = "#222222", secondaryBtn = "#1A1A1A",
+            neutralBtn = "#111111", neutralBtnText = "#FFFFFF",
+            dangerText = "#FF5555", spinnerBg = "#111111"
         )
+
     )
 
     private lateinit var scrollView: ScrollView
@@ -739,7 +750,7 @@ btnPauseResume.text = "⏸ Pause / Stop"
             try {
                 val request = YoutubeDLRequest(url)
                 request.addOption("-o", "${downloadDir.absolutePath}/%(title)s.%(ext)s")
-request.addOption("--downloader", "libaria2c.so")
+
 request.addOption("--concurrent-fragments", "4")
 request.addOption("--no-playlist")
 
