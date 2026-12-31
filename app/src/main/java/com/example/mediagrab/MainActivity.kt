@@ -173,7 +173,6 @@ class MainActivity : AppCompatActivity() {
     private lateinit var btnAudio: Button
     private lateinit var btnPhoto: Button
     private lateinit var btnPauseResume: Button
-    private lateinit var btnUpdate: Button
     private val currentProcessId = "mediagrab_download"
     private var isPaused = false
     private var lastDownloadIsAudio = false
@@ -631,21 +630,6 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        // Update Engine button wapas main screen par
-        btnUpdate = Button(this).apply {
-            text = "🔄 Update Engine (yt-dlp)"
-            isAllCaps = false
-            textSize = 14f
-            setTypeface(null, Typeface.BOLD)
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                dp(46)
-            ).apply {
-                topMargin = dp(12)
-            }
-            setOnClickListener { updateYtDlp() }
-        }
-
         // Status Card
         statusCard = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -689,7 +673,6 @@ class MainActivity : AppCompatActivity() {
         root.addView(btnAudio)
         root.addView(btnPhoto)
         root.addView(btnPauseResume)
-        root.addView(btnUpdate)
         root.addView(statusCard)
 
         val devCredit = TextView(this).apply {
@@ -740,14 +723,15 @@ class MainActivity : AppCompatActivity() {
         handleShareIntent(intent)
     }
 
-    // Main Settings Menu (Theme, Private Vault, PIN Lock)
+    // Main Settings Menu (Private Vault, Theme, PIN Lock, Manual Engine Update)
     private fun showSettingsDialog() {
         val currentPin = getPrefs().getString("vault_pin", "") ?: ""
         val pinStatus = if (currentPin.isEmpty()) "Off" else "On"
         val options = arrayOf(
             "🔒 My Private Vault (Videos | MP3 | Photos)",
             "🎨 Theme (${themes[currentThemeIndex].name})",
-            "🔐 Vault PIN Lock ($pinStatus)"
+            "🔐 Vault PIN Lock ($pinStatus)",
+            "🔄 Update Engine (yt-dlp)"
         )
 
         val dialog = AlertDialog.Builder(this)
@@ -756,7 +740,8 @@ class MainActivity : AppCompatActivity() {
                 when (which) {
                     0 -> openVaultWithPinCheck()
                     1 -> showThemePickerDialog()
-                    else -> showPinSettingsDialog()
+                    2 -> showPinSettingsDialog()
+                    else -> updateYtDlp()
                 }
             }
             .setNegativeButton("Close", null)
@@ -1404,8 +1389,6 @@ class MainActivity : AppCompatActivity() {
         btnPhoto.setTextColor(Color.parseColor(t.neutralBtnText))
         btnPauseResume.background = roundedBg(t.neutralBtn, 14f, t.cardStroke, 1f)
         btnPauseResume.setTextColor(Color.parseColor(t.neutralBtnText))
-        btnUpdate.background = roundedBg(t.neutralBtn, 14f, t.cardStroke, 1f)
-        btnUpdate.setTextColor(Color.parseColor(t.neutralBtnText))
 
         statusCard.background = roundedBg(t.card, 18f, t.cardStroke, 1f)
         statusText.setTextColor(Color.parseColor(t.titleText))
@@ -1622,7 +1605,11 @@ class MainActivity : AppCompatActivity() {
             try {
                 val request = YoutubeDLRequest(url)
                 request.addOption("-o", "${downloadDir.absolutePath}/%(title)s.%(ext)s")
-                request.addOption("--concurrent-fragments", "4")
+                // Max Speed Boost for 5G / Large Files
+                request.addOption("--concurrent-fragments", "16")
+                request.addOption("--http-chunk-size", "10M")
+                request.addOption("--buffer-size", "16K")
+                request.addOption("--retries", "10")
                 request.addOption("--no-playlist")
 
                 if (isAudio) {
