@@ -133,6 +133,12 @@ class MainActivity : AppCompatActivity() {
     private lateinit var btnAudio: Button
     private lateinit var btnDownloads: Button
     private lateinit var btnUpdate: Button
+    private lateinit var btnPauseResume: Button
+private val currentProcessId = "mediagrab_download"
+private var isPaused = false
+private var lastDownloadIsAudio = false
+private var lastDownloadQuality: String? = null
+
     private lateinit var statusCard: LinearLayout
     private lateinit var progressBar: ProgressBar
     private lateinit var statusText: TextView
@@ -385,6 +391,8 @@ class MainActivity : AppCompatActivity() {
 
         // Open Downloads Button (NEW)
         btnDownloads = Button(this).apply {
+            
+
             text = "📂 My Downloads (Videos & MP3)"
             isAllCaps = false
             textSize = 14f
@@ -396,6 +404,31 @@ class MainActivity : AppCompatActivity() {
                 topMargin = dp(12)
             }
             setOnClickListener { showDownloadsDialog() }
+        }
+        btnPauseResume = Button(this).apply {
+            text = "⏸ Pause / Stop"
+            isAllCaps = false
+            textSize = 14f
+            setTypeface(null, Typeface.BOLD)
+            isEnabled = false
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                dp(46)
+            ).apply {
+                topMargin = dp(10)
+            }
+            setOnClickListener {
+                if (!isPaused) {
+                    isPaused = true
+                    YoutubeDL.getInstance().destroyProcessById(currentProcessId)
+                    text = "▶️ Resume Download"
+                    statusText.text = "Paused! Wahin se shuru karne ke liye 'Resume Download' dabayein."
+                } else {
+                    isPaused = false
+                    text = "⏸ Pause / Stop"
+                    startDownload(isAudio = lastDownloadIsAudio, overrideQuality = lastDownloadQuality)
+                }
+            }
         }
 
         btnUpdate = Button(this).apply {
@@ -452,8 +485,19 @@ class MainActivity : AppCompatActivity() {
         root.addView(btnVideo)
         root.addView(btnAudio)
         root.addView(btnDownloads)
+        root.addView(btnPauseResume)
+
         root.addView(btnUpdate)
         root.addView(statusCard)
+val devCredit = TextView(this).apply {
+    text = "Developed by Nitin Teotia"
+    textSize = 12f
+    setTypeface(null, Typeface.BOLD)
+    gravity = Gravity.CENTER
+    setTextColor(Color.parseColor("#94A3B8"))
+    setPadding(0, dp(16), 0, dp(12))
+}
+root.addView(devCredit)
 
         scrollView.addView(root)
         setContentView(scrollView)
@@ -557,6 +601,9 @@ class MainActivity : AppCompatActivity() {
         btnAudio.background = roundedBg(t.secondaryBtn, 14f, "#33FFFFFF", 1f)
         btnDownloads.background = roundedBg(t.neutralBtn, 14f, t.cardStroke, 1f)
         btnDownloads.setTextColor(Color.parseColor(t.neutralBtnText))
+        btnPauseResume.background = roundedBg(t.neutralBtn, 14f, t.cardStroke, 1f)
+        btnPauseResume.setTextColor(Color.parseColor(t.neutralBtnText))
+
         btnUpdate.background = roundedBg(t.neutralBtn, 14f, t.cardStroke, 1f)
         btnUpdate.setTextColor(Color.parseColor(t.neutralBtnText))
 
@@ -675,6 +722,12 @@ class MainActivity : AppCompatActivity() {
         val typeLabel = if (isAudio) "MP3" else "MP4"
         statusText.text = "Download shuru ho raha hai ($typeLabel - $selectedQuality)..."
         progressBar.progress = 0
+        isPaused = false
+lastDownloadIsAudio = isAudio
+lastDownloadQuality = selectedQuality
+btnPauseResume.isEnabled = true
+btnPauseResume.text = "⏸ Pause / Stop"
+
 
         val downloadDir = File(
             Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS),
@@ -686,6 +739,9 @@ class MainActivity : AppCompatActivity() {
             try {
                 val request = YoutubeDLRequest(url)
                 request.addOption("-o", "${downloadDir.absolutePath}/%(title)s.%(ext)s")
+request.addOption("--downloader", "libaria2c.so")
+request.addOption("--concurrent-fragments", "4")
+request.addOption("--no-playlist")
 
                 if (isAudio) {
                     val bitrate = when (selectedQuality) {
@@ -710,7 +766,7 @@ class MainActivity : AppCompatActivity() {
                     request.addOption("--merge-output-format", "mp4")
                 }
 
-                YoutubeDL.getInstance().execute(request) { progress, _, _ ->
+                YoutubeDL.getInstance().execute(request,currentProcessId) { progress, _, _ ->
                     val pct = progress.toInt().coerceIn(0, 100)
                     runOnUiThread {
                         progressBar.progress = pct
@@ -725,7 +781,10 @@ class MainActivity : AppCompatActivity() {
                 }
             } catch (e: Exception) {
                 runOnUiThread {
-                    statusText.text = "Error: ${e.message}"
+                    if (!isPaused) {
+    statusText.text = "Error: ${e.message}"
+}
+
                 }
             }
         }
